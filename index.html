@@ -147,6 +147,25 @@ td.wrap{white-space:normal;max-width:220px}
 .chks{display:flex;flex-wrap:wrap;gap:8px 18px;padding:8px 10px;border:1px solid var(--border);border-radius:var(--r)}
 .chks label{display:inline-flex;align-items:center;gap:6px;cursor:pointer}
 .chks input{cursor:pointer}
+/* 资料类型下拉：筛选区多选 / 表头单选 */
+.msel{position:relative;min-width:168px}
+.msel-ctl{min-height:32px;border:1px solid var(--border);border-radius:var(--r);background:#fff;padding:3px 24px 3px 8px;display:flex;align-items:center;gap:4px;flex-wrap:wrap;cursor:pointer;position:relative}
+.msel-ctl:hover{border-color:var(--primary)}
+.msel-ph{color:var(--muted);font-size:13px}
+.msel-tag{display:inline-flex;align-items:center;gap:2px;background:var(--primary-bg);color:var(--primary);border-radius:3px;font-size:12px;padding:0 4px;line-height:20px}
+.msel-tag i{font-style:normal;cursor:pointer;padding:0 2px}
+.msel-more{font-size:12px;color:var(--primary);background:var(--primary-bg);border-radius:3px;padding:0 5px;line-height:20px}
+.msel-ar{position:absolute;right:8px;top:50%;transform:translateY(-50%);font-style:normal;color:var(--muted);font-size:12px}
+.msel-drop{position:absolute;z-index:30;top:calc(100% + 4px);left:0;min-width:220px;background:#fff;border:1px solid var(--border);border-radius:6px;box-shadow:0 6px 20px rgba(0,0,0,.12);padding:6px 0;max-height:240px;overflow:auto}
+.msel-drop label{display:flex;align-items:center;gap:8px;padding:6px 12px;cursor:pointer;font-size:13px;white-space:nowrap}
+.msel-drop label:hover{background:var(--primary-bg)}
+.msel-act{display:flex;gap:14px;padding:4px 12px 8px;border-bottom:1px solid var(--border);margin-bottom:4px;font-size:12px}
+.msel-act a{color:var(--primary);cursor:pointer}
+.hdlist{display:flex;flex-direction:column;gap:2px}
+.hdopt{padding:8px 10px;border-radius:4px;cursor:pointer;font-size:13px}
+.hdopt:hover{background:var(--bg)}
+.hdopt.on{background:var(--primary-bg);color:var(--primary);font-weight:600}
+.mg.sel{width:auto;min-width:0;padding:0 3px;font-size:11px;white-space:nowrap}
 .vtag{font-size:12px;padding:0 6px;line-height:20px;border-radius:3px;background:var(--bg);border:1px solid var(--border);color:var(--sub)}
 .grid{display:grid;grid-template-columns:1fr 1fr 1fr;gap:14px 24px}
 .kv{display:flex;gap:8px;min-width:0}
@@ -359,7 +378,7 @@ const COLS = {
   reviewed: [['id', '申请编号'], ['acct', '账户号码'], ['type', '资料类型'], ['sub', '提交人'], ['time', '提交时间'], ['files', '附件数'], ['handler', '复核人'], ['htime', '复核时间'], ['status', '结果'], ['arch', '归档状态']]
 };
 /* 模糊搜索字段（逐字段）：申请编号按编号唯一定位，不提供模糊搜索；附件数/状态/结果/归档状态/时间同理不提供 */
-const F_FIELDS = { mine: ['acct', 'type'], pending: ['acct', 'type', 'sub'], review: ['acct', 'type', 'sub', 'maker'], reviewed: ['acct', 'type', 'sub', 'handler'] };
+const F_FIELDS = { mine: ['acct'], pending: ['acct', 'sub'], review: ['acct', 'sub', 'maker'], reviewed: ['acct', 'sub', 'handler'] };
 const F_LABEL = { id: '申请编号', acct: '账户号码', type: '资料类型', sub: '提交人', handler: '处理人', maker: '初审人' };
 /* 业务序：状态 待处理→待复核→已完成→已退回；归档状态 未归档→已归档 */
 const STATUS_ORDER = { [S.P]: 1, [S.V]: 2, [S.D]: 3, [S.R]: 4 };
@@ -408,7 +427,7 @@ function filterRows(kind) {
           : (r.status === S.D || r.status === S.R));
   if (kind === 'mine' && mineTab !== 'all') rows = rows.filter(r => r.status === mineTab);
   if (f.acct) rows = rows.filter(r => hit(r.account, f.acct));
-  if (f.type) rows = rows.filter(r => hit(cur(r).type, f.type));
+  if (f.type && f.type.length) rows = rows.filter(r => f.type.includes(cur(r).type));
   if (f.sub) rows = rows.filter(r => hit(r.submitter, f.sub));
   if (f.handler) rows = rows.filter(r => hit(r.handler, f.handler));
   if (f.maker) rows = rows.filter(r => hit(r.maker, f.maker));
@@ -432,6 +451,10 @@ function th(kind, key, label) {
     return `<th class="sortable hs${on ? ' ' + s.dir : ''}" onclick="toggleSort('${kind}','${key}')"><span class="hs-box" onclick="event.stopPropagation()"><input class="hs-input" id="hsInput" maxlength="50" value="${esc(filt[kind][key] || '')}" placeholder="搜索${label}" oninput="onHdrFilt('${kind}','${key}',this.value)" onkeydown="hdrKey(event,'${kind}','${key}')"><span class="hs-x" title="清除该列搜索" onclick="clearHdr(event,'${kind}','${key}')">×</span></span>${ar}</th>`;
   }
   const mg = searchable ? `<span class="mg${filt[kind][key] ? ' on' : ''}" title="在表头搜索${label}" onclick="openHdr(event,'${kind}','${key}')">${MG}</span>` : '';
+  if (key === 'type') {
+    const tv = typeVals(kind), txt = tv.length ? (tv.length > 1 ? tv.length + ' 项' : esc(tv[0])) : '';
+    return `<th class="sortable${on ? ' ' + s.dir : ''}" onclick="toggleSort('${kind}','${key}')" title="点击排序：升序 → 降序 → 取消">${label}${ar}<span class="mg sel${tv.length ? ' on' : ''}" title="按资料类型筛选（单选）" onclick="openHdrType('${kind}',event)">${txt}▾</span></th>`;
+  }
   return `<th class="sortable${on ? ' ' + s.dir : ''}" onclick="toggleSort('${kind}','${key}')" title="点击排序：升序 → 降序 → 取消">${label}${ar}${mg}</th>`;
 }
 /* ========== F18 列显示设置 ========== */
@@ -486,12 +509,68 @@ function colSetting(kind) {
 }
 function filterBar(kind, f) {
   return `<div class="filter" style="margin-bottom:16px">
-    ${F_FIELDS[kind].map(n => `<div class="f"><span>${F_LABEL[n]}</span><input class="input" id="q_${n}" maxlength="50" value="${esc(f[n] || '')}" placeholder="模糊搜索" oninput="onFilt('${kind}','${n}',this.value)"></div>`).join('')}
+    ${F_FIELDS[kind].filter(n => n !== 'type').map(n => `<div class="f"><span>${F_LABEL[n]}</span><input class="input" id="q_${n}" maxlength="50" value="${esc(f[n] || '')}" placeholder="模糊搜索" oninput="onFilt('${kind}','${n}',this.value)"></div>`).join('')}
+    <div class="f"><span>资料类型</span>${typeSelHtml(kind)}</div>
     <div class="f"><span>提交时间</span><input type="date" class="input date" id="q_from" value="${f.from || ''}" onchange="onFiltNow('${kind}','from',this.value)"><span>至</span><input type="date" class="input date" id="q_to" value="${f.to || ''}" onchange="onFiltNow('${kind}','to',this.value)"><span class="errmsg" id="dErr" style="margin:0"></span></div>
     ${kind === 'reviewed' ? `<div class="f"><span>状态</span><select class="select" id="q_st" style="width:120px" onchange="onFiltNow('reviewed','st',this.value)"><option value="">全部</option><option ${f.st === S.D ? 'selected' : ''}>${S.D}</option><option ${f.st === S.R ? 'selected' : ''}>${S.R}</option></select></div>` : ''}
     <div class="acts"><button class="btn primary" onclick="query('${kind}')">查询</button><button class="btn" onclick="resetFilt('${kind}')">重置</button>${colSetting(kind)}</div>
   </div>`;
 }
+/* 资料类型：筛选区多选下拉，表头单选下拉（同一条件） */
+function typeVals(kind) { return filt[kind].type || []; }
+function typeTags(kind) {
+  const v = typeVals(kind);
+  if (!v.length) return `<span class="msel-ph">全部</span>`;
+  const tags = v.slice(0, 2).map(t => `<span class="msel-tag">${esc(t)}<i onclick="event.stopPropagation();removeType('${kind}','${esc(t)}')">×</i></span>`).join('');
+  return tags + (v.length > 2 ? `<span class="msel-more">+${v.length - 2}</span>` : '');
+}
+function typeSelHtml(kind) {
+  const v = typeVals(kind);
+  return `<div class="msel" id="type_${kind}">
+    <div class="msel-ctl" id="typeCtl_${kind}" onclick="toggleTypeDrop('${kind}',event)">${typeTags(kind)}<i class="msel-ar">▾</i></div>
+    <div class="msel-drop" id="typeDrop_${kind}" style="display:none">
+      <div class="msel-act"><a onclick="event.stopPropagation();typeAll('${kind}')">全选</a><a onclick="event.stopPropagation();typeClear('${kind}')">清空</a></div>
+      ${DOC_TYPES.map(t => `<label><input type="checkbox" value="${esc(t)}" ${v.includes(t) ? 'checked' : ''} onchange="onTypeChange('${kind}','${esc(t)}',this.checked)"> ${esc(t)}</label>`).join('')}
+    </div></div>`;
+}
+function closeTypeDrops() { ['mine', 'pending', 'review', 'reviewed'].forEach(k => { const d = $('#typeDrop_' + k); if (d) d.style.display = 'none'; }); }
+function toggleTypeDrop(kind, ev) {
+  if (ev) ev.stopPropagation();
+  const d = $('#typeDrop_' + kind), open = d.style.display !== 'none';
+  closeTypeDrops();
+  if (!open) d.style.display = 'block';
+}
+function syncTypeCtl(kind) {
+  const ctl = $('#typeCtl_' + kind);
+  if (ctl) ctl.innerHTML = typeTags(kind) + '<i class="msel-ar">▾</i>';
+  const drop = $('#typeDrop_' + kind);
+  if (drop) drop.querySelectorAll('input[type=checkbox]').forEach(cb => { cb.checked = typeVals(kind).includes(cb.value); });
+}
+function setTypeVals(kind, arr) {
+  filt[kind].type = arr;
+  syncTypeCtl(kind); hdr = { kind: '', key: '' }; syncUrl(); renderTable(kind);
+}
+function onTypeChange(kind, t, on) {
+  const arr = typeVals(kind).slice();
+  if (on) { if (!arr.includes(t)) arr.push(t); }
+  else { const i = arr.indexOf(t); if (i >= 0) arr.splice(i, 1); }
+  setTypeVals(kind, arr);
+}
+function removeType(kind, t) { onTypeChange(kind, t, false); }
+function typeAll(kind) { setTypeVals(kind, DOC_TYPES.slice()); }
+function typeClear(kind) { setTypeVals(kind, []); }
+/* 表头单选下拉：把资料类型条件收敛为单个值 */
+function openHdrType(kind, ev) {
+  if (ev) ev.stopPropagation();
+  const cur0 = typeVals(kind);
+  openModal(`<div class="mh">按资料类型筛选<button class="x" onclick="closeModal()">×</button></div>
+  <div class="mb"><div style="color:var(--sub);margin-bottom:10px">选择后将替换筛选区该字段的多个已选值，仅保留 1 个。</div>
+    <div class="hdlist">
+      <div class="hdopt ${cur0.length ? '' : 'on'}" onclick="setTypeSingle('${kind}','')">全部</div>
+      ${DOC_TYPES.map(t => `<div class="hdopt ${cur0.length === 1 && cur0[0] === t ? 'on' : ''}" onclick="setTypeSingle('${kind}','${esc(t)}')">${esc(t)}</div>`).join('')}
+    </div></div>`);
+}
+function setTypeSingle(kind, t) { closeModal(); setTypeVals(kind, t ? [t] : []); }
 function cellHtml(kind, r, k) {
   const c = cur(r);
   switch (k) {
@@ -513,7 +592,7 @@ function cellHtml(kind, r, k) {
 function rowHtml(kind, r) {
   const act = kind === 'mine'
     ? `<button class="link" onclick="go('detail','${r.id}','mine')">查看</button>${r.status === S.R ? `<button class="link red" onclick="go('resubmit','${r.id}','mine')">修改重提</button>` : ''}`
-    : `<button class="link" onclick="go('detail','${r.id}','${kind}')">查看</button><button class="link" onclick="packDl('${r.id}')">打包下载</button>${kind === 'reviewed' && r.status === S.D && r.archive.status === ARCH.N ? `<button class="link" onclick="openReArch('${r.id}')">补归档</button>` : ''}`;
+    : `<button class="link" onclick="go('detail','${r.id}','${kind}')">查看</button><button class="link" onclick="packDl('${r.id}')">打包下载</button>${kind === 'reviewed' && role === 'CK' && r.status === S.D && r.archive.status === ARCH.N ? `<button class="link" onclick="openReArch('${r.id}')">补归档</button>` : ''}`;
   return `<tr>${shownCols(kind).map(([k]) => cellHtml(kind, r, k)).join('')}<td>${act}</td></tr>`;
 }
 /* 表头与表体分开重绘：表头搜索框输入时不重建表头，保持焦点 */
@@ -531,7 +610,7 @@ function renderBody(kind) {
   lastRows = rows;
   const s = sort[kind], all = COLS[kind];
   const sortTxt = s.key ? `按${(all.find(c => c[0] === s.key) || [0, s.key])[1]}${s.dir === 'asc' ? '升序' : '降序'}` : `默认按${kind === 'reviewed' ? '复核' : '提交'}时间倒序`;
-  const hasF = Object.values(f).some(Boolean) || (kind === 'mine' && mineTab !== 'all');
+  const hasF = Object.entries(f).some(([, v]) => Array.isArray(v) ? v.length > 0 : !!v) || (kind === 'mine' && mineTab !== 'all');
   tbd.innerHTML = rows.map(r => rowHtml(kind, r)).join('') || `<tr><td colspan="${cols.length + 1}" class="empty">${bad ? '开始时间不能晚于结束时间，请调整后重试' : '暂无符合条件的资料'}${hasF && !bad ? `<div style="margin-top:10px"><button class="btn sm" onclick="resetFilt('${kind}')">清空筛选</button></div>` : ''}</td></tr>`;
   const tf = $('#tfoot'); if (tf) tf.innerHTML = `<span>共 ${rows.length} 条，${sortTxt}</span>`;
 }
@@ -566,7 +645,10 @@ function syncUrl() {
   const p = new URLSearchParams();
   p.set('p', route.page === 'detail' || route.page === 'resubmit' ? route.from : route.page);
   ['mine', 'pending', 'review', 'reviewed'].forEach(k => {
-    Object.keys(filt[k]).forEach(n => { if (filt[k][n]) p.set(k + '.' + n, filt[k][n]); });
+    Object.keys(filt[k]).forEach(n => {
+      if (Array.isArray(filt[k][n])) { if (filt[k][n].length) p.set(k + '.' + n, filt[k][n].join(',')); }
+      else if (filt[k][n]) p.set(k + '.' + n, filt[k][n]);
+    });
     if (sort[k].key) { p.set(k + '.sort', sort[k].key); p.set(k + '.dir', sort[k].dir); }
   });
   const q = p.toString();
@@ -581,6 +663,8 @@ function loadUrl() {
   else if (p === 'mine') { role = 'AE'; route = { page: 'mine', id: null, from: null }; }
   ['mine', 'pending', 'review', 'reviewed'].forEach(k => {
     [...F_FIELDS[k], 'from', 'to'].forEach(n => { const v = q.get(k + '.' + n); if (v) filt[k][n] = v.slice(0, 50); });
+    const tv = q.get(k + '.type');
+    if (tv) filt[k].type = tv.split(',').map(x => x.trim()).filter(x => DOC_TYPES.includes(x));
     const st = q.get(k + '.st'); if (k === 'reviewed' && (st === S.D || st === S.R)) filt[k].st = st;
     const sk = q.get(k + '.sort'), sd = q.get(k + '.dir');
     if (sk && COLS[k].some(c => c[0] === sk) && (sd === 'asc' || sd === 'desc')) sort[k] = { key: sk, dir: sd };
@@ -1049,6 +1133,7 @@ $('#mask').onclick = e => { if (e.target.id === 'mask') closeModal(); };
 document.addEventListener('click', e => {
   if (!e.target.closest('.colset')) document.querySelectorAll('.colpanel.show').forEach(x => x.classList.remove('show'));
   if (!e.target.closest('.msel')) document.querySelectorAll('.msel-pop.show').forEach(x => x.classList.remove('show'));
+  if (!e.target.closest('.msel')) closeTypeDrops();
 });
 loadUrl();
 render();
