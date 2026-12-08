@@ -1,0 +1,931 @@
+<!DOCTYPE html>
+<html lang="zh-CN"><head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>资料收集箱 · 账户中心（原型）</title>
+<style>
+:root{--primary:#1890ff;--primary-h:#40a9ff;--primary-bg:#e6f4ff;--bg:#f5f7fa;--card:#fff;--border:#e5e8ef;--text:#1f2329;--sub:#646a73;--muted:#8f959e;
+--pend:#fa8c16;--pend-bg:#fff7e6;--done:#52c41a;--done-bg:#f6ffed;--ret:#f5222d;--ret-bg:#fff1f0;--warn-bg:#fffbe6;--warn:#d48806;--r:4px}
+*{box-sizing:border-box;margin:0;padding:0}
+body{font-family:"Microsoft YaHei","PingFang SC",Arial,sans-serif;font-size:14px;color:var(--text);background:var(--bg)}
+button,input,select,textarea{font:inherit;color:inherit}
+.app{display:flex;min-height:100vh}
+.side{width:208px;background:#fff;border-right:1px solid var(--border);display:flex;flex-direction:column;transition:width .2s;flex-shrink:0}
+.side.collapsed{width:56px}
+.logo{height:56px;display:flex;align-items:center;gap:8px;padding:0 16px;border-bottom:1px solid var(--border);font-weight:700;white-space:nowrap;overflow:hidden}
+.logo i{width:24px;height:24px;border-radius:4px;background:var(--primary);color:#fff;font-style:normal;display:grid;place-items:center;font-size:13px;flex-shrink:0}
+.nav{padding:8px 0;flex:1}
+.nav-group{padding:12px 16px 6px;font-size:12px;color:var(--muted);white-space:nowrap;overflow:hidden}
+.nav a{display:flex;align-items:center;gap:10px;height:40px;padding:0 16px;color:var(--text);text-decoration:none;cursor:pointer;white-space:nowrap;overflow:hidden;border-right:3px solid transparent}
+.nav a:hover{background:var(--bg)}
+.nav a.active{background:var(--primary-bg);color:var(--primary);border-right-color:var(--primary);font-weight:600}
+.nav .ico{width:18px;text-align:center;flex-shrink:0}
+.nav .badge{margin-left:auto;min-width:18px;height:18px;padding:0 5px;border-radius:9px;background:var(--ret);color:#fff;font-size:12px;line-height:18px;text-align:center;font-weight:400}
+.side.collapsed .nav-group,.side.collapsed .txt{display:none}
+.side.collapsed .badge{position:absolute;margin-left:18px;margin-top:-16px;transform:scale(.8)}
+.collapse-btn{height:40px;border:none;border-top:1px solid var(--border);background:#fff;cursor:pointer;color:var(--sub)}
+.main{flex:1;display:flex;flex-direction:column;min-width:0}
+.top{height:56px;background:#fff;border-bottom:1px solid var(--border);display:flex;align-items:center;padding:0 24px;gap:16px}
+.crumb{color:var(--sub)}.crumb b{color:var(--text);font-weight:600}
+.top .sp{flex:1}
+.role{display:flex;align-items:center;gap:8px;color:var(--sub)}
+.role select{height:32px;border:1px solid var(--border);border-radius:var(--r);padding:0 8px;background:#fff;cursor:pointer}
+.avatar{width:28px;height:28px;border-radius:50%;background:var(--primary);color:#fff;display:grid;place-items:center;font-size:12px}
+.content{padding:20px 24px;flex:1}
+.card{background:var(--card);border:1px solid var(--border);border-radius:6px;padding:20px 24px;margin-bottom:16px}
+.card h3{font-size:15px;margin-bottom:16px;display:flex;align-items:center;gap:8px}
+.page-h{display:flex;align-items:center;gap:12px;margin-bottom:16px}
+.page-h h2{font-size:18px}
+.page-h .sp{flex:1}
+.btn{height:32px;padding:0 15px;border-radius:var(--r);border:1px solid var(--border);background:#fff;cursor:pointer;display:inline-flex;align-items:center;gap:6px;white-space:nowrap}
+.btn:hover{border-color:var(--primary);color:var(--primary)}
+.btn.primary{background:var(--primary);border-color:var(--primary);color:#fff}
+.btn.primary:hover{background:var(--primary-h)}
+.btn.danger{color:var(--ret);border-color:#ffa39e}
+.btn.danger:hover{background:var(--ret-bg)}
+.btn.success{background:var(--done);border-color:var(--done);color:#fff}
+.btn:disabled{opacity:.45;cursor:not-allowed}
+.btn.sm{height:26px;padding:0 10px;font-size:13px}
+.link{color:var(--primary);cursor:pointer;background:none;border:none;padding:0 4px}
+.link:hover{text-decoration:underline}
+.link.red{color:var(--ret)}
+.form{max-width:720px}
+.fi{display:flex;margin-bottom:20px}
+.fi>label{width:110px;flex-shrink:0;padding-top:6px;color:var(--sub);text-align:right;padding-right:14px}
+.fi>label.req::before{content:"*";color:var(--ret);margin-right:3px}
+.fi .ctl{flex:1;min-width:0}
+.input,.textarea,.select{width:100%;height:32px;border:1px solid var(--border);border-radius:var(--r);padding:0 11px;background:#fff;outline:none}
+.textarea{height:96px;padding:6px 11px;resize:vertical}
+.input:focus,.textarea:focus,.select:focus{border-color:var(--primary);box-shadow:0 0 0 2px rgba(24,144,255,.15)}
+.input.err,.textarea.err{border-color:var(--ret)}
+.input[readonly]{background:var(--bg);color:var(--sub)}
+.hint{font-size:12px;color:var(--muted);margin-top:4px;display:flex;justify-content:space-between}
+.errmsg{font-size:12px;color:var(--ret);margin-top:4px}
+.tag-warn{display:inline-block;font-size:12px;padding:0 6px;line-height:20px;border-radius:3px;background:var(--warn-bg);color:var(--warn);border:1px solid #ffe58f;margin-left:8px;vertical-align:middle}
+.drop{border:1px dashed #c9cdd4;border-radius:6px;padding:20px;text-align:center;background:#fafbfc;cursor:pointer;transition:.15s}
+.drop:hover,.drop.over{border-color:var(--primary);background:var(--primary-bg)}
+.drop .big{font-size:26px;color:var(--primary)}
+.drop p{color:var(--sub);margin-top:4px}
+.drop small{color:var(--muted);font-size:12px}
+.flist{margin-top:10px}
+.frow{display:flex;align-items:center;gap:10px;padding:7px 10px;border-radius:var(--r);background:var(--bg);margin-bottom:6px}
+.frow .fn{flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.frow .fs{color:var(--muted);font-size:12px;width:76px;text-align:right}
+.ext{font-size:11px;padding:0 5px;border-radius:3px;background:#fff;border:1px solid var(--border);color:var(--sub);text-transform:uppercase;width:44px;text-align:center}
+.alert{padding:10px 14px;border-radius:var(--r);margin-bottom:16px;display:flex;gap:8px;line-height:1.6}
+.alert.red{background:var(--ret-bg);border:1px solid #ffccc7}
+.alert.blue{background:var(--primary-bg);border:1px solid #91caff}
+.alert b{white-space:nowrap}
+.tabs{display:flex;gap:4px;border-bottom:1px solid var(--border);margin-bottom:16px}
+.tabs a{padding:8px 14px;cursor:pointer;color:var(--sub);border-bottom:2px solid transparent;margin-bottom:-1px}
+.tabs a.on{color:var(--primary);border-bottom-color:var(--primary);font-weight:600}
+.tabs a .n{font-size:12px;color:var(--muted);margin-left:4px}
+.filter{display:flex;flex-wrap:wrap;gap:12px 20px;align-items:center}
+.filter .f{display:flex;align-items:center;gap:8px}
+.filter .f span{color:var(--sub);white-space:nowrap}
+.filter .input,.filter .select{width:168px}
+.filter .date{width:136px}
+.filter .acts{margin-left:auto;display:flex;gap:8px}
+table{width:100%;border-collapse:collapse}
+th{background:#fafafa;text-align:left;font-weight:600;color:var(--sub);padding:11px 12px;border-bottom:1px solid var(--border);white-space:nowrap;font-size:13px}
+th.sortable{cursor:pointer;user-select:none}
+th.sortable:hover{background:#f0f5ff;color:var(--primary)}
+th.sortable .ar{margin-left:4px;font-size:11px;color:#c9cdd4;font-style:normal}
+th.sortable.asc,th.sortable.desc{color:var(--primary)}
+th.sortable.asc .ar,th.sortable.desc .ar{color:var(--primary)}
+th .mg{margin-left:6px;cursor:pointer;color:#c9cdd4;display:inline-flex;vertical-align:middle}
+th .mg:hover,th .mg.on{color:var(--primary)}
+th.hs{background:#f0f5ff}
+.hs-box{display:inline-flex;align-items:center;gap:2px;background:#fff;border:1px solid var(--primary);border-radius:3px;padding:0 4px;height:22px}
+.hs-input{border:none;outline:none;width:96px;font-size:12px;background:transparent;height:20px;padding:0}
+.hs-x{cursor:pointer;color:var(--muted);font-size:13px;line-height:1;padding:0 2px}
+.hs-x:hover{color:var(--ret)}
+.colset{position:relative}
+.colpanel{position:absolute;right:0;top:38px;z-index:20;background:#fff;border:1px solid var(--border);border-radius:6px;box-shadow:0 6px 20px rgba(0,0,0,.12);padding:10px 12px;min-width:176px;display:none;text-align:left}
+.colpanel.show{display:block}
+.colpanel .ct{font-size:12px;color:var(--muted);margin-bottom:8px;display:flex;align-items:center;gap:8px}
+.colpanel .ct a{margin-left:auto;color:var(--primary);text-decoration:none;font-size:12px;cursor:pointer}
+.colpanel label{display:flex;align-items:center;gap:8px;padding:4px 0;cursor:pointer;font-size:13px;color:var(--text);white-space:nowrap}
+.colpanel input{cursor:pointer}
+.msel{position:relative}
+.msel-ctl{min-height:32px;border:1px solid var(--border);border-radius:var(--r);background:#fff;padding:3px 26px 3px 8px;display:flex;align-items:center;flex-wrap:wrap;gap:4px;cursor:pointer;position:relative}
+.msel-ctl:hover{border-color:var(--primary)}
+.msel-ph{color:var(--muted)}
+.msel-tag{background:var(--primary-bg);color:var(--primary);border:1px solid #91caff;border-radius:3px;font-size:12px;line-height:18px;padding:0 6px;display:inline-flex;align-items:center;gap:4px}
+.msel-tag i{cursor:pointer;font-style:normal;opacity:.65}
+.msel-tag i:hover{opacity:1}
+.msel-ar{position:absolute;right:8px;top:50%;transform:translateY(-50%);color:var(--muted);font-size:12px;pointer-events:none}
+.msel-pop{position:absolute;left:0;right:0;top:36px;z-index:10;background:#fff;border:1px solid var(--border);border-radius:6px;box-shadow:0 6px 20px rgba(0,0,0,.12);padding:6px 0;max-height:196px;overflow:auto;display:none}
+.msel-pop.show{display:block}
+.msel-pop label{display:flex;align-items:center;gap:8px;padding:6px 12px;cursor:pointer;font-size:13px}
+.msel-pop label:hover{background:var(--bg)}
+.msel-hd{display:flex;align-items:center;gap:8px;padding:2px 10px 6px;border-bottom:1px solid var(--border);margin-bottom:4px}
+.msel-search{flex:1;height:26px;border:1px solid var(--border);border-radius:3px;padding:0 8px;font-size:12px;outline:none;min-width:0}
+.msel-search:focus{border-color:var(--primary)}
+.msel-acts{display:flex;gap:6px;white-space:nowrap;font-size:12px}
+.msel-acts a{color:var(--primary);cursor:pointer;text-decoration:none}
+.msel-acts a:hover{text-decoration:underline}
+.msel-none{padding:8px 12px;color:var(--muted);font-size:12px}
+.msel-more{background:var(--bg);border:1px solid var(--border);border-radius:3px;font-size:12px;line-height:18px;padding:0 6px;color:var(--sub);cursor:pointer}
+.msel-more:hover{border-color:var(--primary);color:var(--primary)}
+td{padding:11px 12px;border-bottom:1px solid var(--border);white-space:nowrap}
+tbody tr:nth-child(even){background:#fcfcfd}
+tbody tr:hover{background:var(--primary-bg)}
+td.wrap{white-space:normal;max-width:220px}
+.mono{font-family:Consolas,monospace}
+.empty{text-align:center;color:var(--muted);padding:40px 0}
+.tbl-foot{display:flex;justify-content:space-between;color:var(--muted);font-size:13px;padding-top:12px}
+.st{display:inline-flex;align-items:center;gap:5px;padding:0 8px;line-height:22px;border-radius:3px;font-size:12px}
+.st::before{content:"";width:6px;height:6px;border-radius:50%;background:currentColor}
+.st.p{color:var(--pend);background:var(--pend-bg)}
+.st.d{color:var(--done);background:var(--done-bg)}
+.st.r{color:var(--ret);background:var(--ret-bg)}
+.st.g{color:var(--done);background:var(--done-bg)}
+.st.n{color:var(--muted);background:var(--bg)}
+.chks{display:flex;flex-wrap:wrap;gap:8px 18px;padding:8px 10px;border:1px solid var(--border);border-radius:var(--r)}
+.chks label{display:inline-flex;align-items:center;gap:6px;cursor:pointer}
+.chks input{cursor:pointer}
+.vtag{font-size:12px;padding:0 6px;line-height:20px;border-radius:3px;background:var(--bg);border:1px solid var(--border);color:var(--sub)}
+.grid{display:grid;grid-template-columns:1fr 1fr 1fr;gap:14px 24px}
+.kv{display:flex;gap:8px;min-width:0}
+.kv span{color:var(--muted);white-space:nowrap}
+.kv b{font-weight:400;word-break:break-all}
+.kv.full{grid-column:1/-1}
+.steps{display:flex;align-items:flex-start;margin:4px 0 20px}
+.step{flex:1;display:flex;flex-direction:column;align-items:center;position:relative;text-align:center}
+.step:not(:last-child)::after{content:"";position:absolute;top:13px;left:calc(50% + 18px);right:calc(-50% + 18px);height:2px;background:var(--border)}
+.step.ok:not(:last-child)::after{background:var(--primary)}
+.dot{width:28px;height:28px;border-radius:50%;display:grid;place-items:center;border:2px solid var(--border);background:#fff;color:var(--muted);font-size:13px;z-index:1}
+.step.ok .dot{border-color:var(--primary);background:var(--primary);color:#fff}
+.step.cur .dot{border-color:var(--pend);color:var(--pend)}
+.step.done .dot{border-color:var(--done);background:var(--done);color:#fff}
+.step.ret .dot{border-color:var(--ret);background:var(--ret);color:#fff}
+.step .t{margin-top:6px;font-weight:600}
+.step .s{font-size:12px;color:var(--muted);margin-top:2px}
+.vtabs{display:flex;gap:8px;margin-bottom:12px;align-items:center}
+.vtabs a{padding:3px 12px;border:1px solid var(--border);border-radius:14px;cursor:pointer;font-size:13px}
+.vtabs a.on{border-color:var(--primary);color:var(--primary);background:var(--primary-bg)}
+.vtabs .ro{font-size:12px;color:var(--muted);margin-left:4px}
+.two{display:grid;grid-template-columns:minmax(0,3fr) minmax(300px,2fr);gap:16px;align-items:start}
+.ops{display:flex;gap:10px;align-items:center}
+.ops .note{color:var(--muted);font-size:13px}
+.tl{list-style:none;position:relative}
+.tl li{position:relative;padding:0 0 18px 22px}
+.tl li::before{content:"";position:absolute;left:5px;top:6px;width:8px;height:8px;border-radius:50%;background:var(--primary);border:2px solid var(--primary-bg)}
+.tl li::after{content:"";position:absolute;left:9px;top:18px;bottom:0;width:1px;background:var(--border)}
+.tl li:last-child::after{display:none}
+.tl li.a-退回::before{background:var(--ret);border-color:var(--ret-bg)}
+.tl li.a-标记完成::before,.tl li.a-归档::before,.tl li.a-补归档::before{background:var(--done);border-color:var(--done-bg)}
+.tl li.a-归档失败::before,.tl li.a-补归档失败::before{background:var(--ret);border-color:var(--ret-bg)}
+.tl li.a-导出::before{background:#bfbfbf;border-color:#f0f0f0}
+.tl li.a-下载::before,.tl li.a-打包下载::before{background:#bfbfbf;border-color:#f0f0f0}
+.tl .h{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.tl .h b{font-weight:600}
+.tl .tm{font-size:12px;color:var(--muted)}
+.tl .nt{margin-top:4px;font-size:13px;color:var(--sub);background:var(--bg);padding:6px 10px;border-radius:var(--r);word-break:break-all}
+.mask{position:fixed;inset:0;background:rgba(0,0,0,.45);display:none;align-items:center;justify-content:center;z-index:50}
+.mask.show{display:flex}
+.modal{width:480px;background:#fff;border-radius:8px;box-shadow:0 8px 28px rgba(0,0,0,.2)}
+.modal .mh{padding:16px 24px;border-bottom:1px solid var(--border);font-weight:600;font-size:15px;display:flex}
+.modal .mh .x{margin-left:auto;cursor:pointer;color:var(--muted);border:none;background:none;font-size:18px;line-height:1}
+.modal .mb{padding:20px 24px}
+.modal .mf{padding:12px 24px;border-top:1px solid var(--border);display:flex;justify-content:flex-end;gap:8px}
+.toast{position:fixed;top:72px;left:50%;transform:translateX(-50%);background:#fff;box-shadow:0 6px 16px rgba(0,0,0,.12);border-radius:6px;padding:9px 16px;display:none;z-index:60;border-left:3px solid var(--primary)}
+.toast.show{display:block}
+.toast.err{border-left-color:var(--ret)}
+.proto-mark{text-align:center;color:var(--muted);font-size:12px;padding:12px 0 18px}
+.noauth{text-align:center;padding:60px 0;color:var(--sub)}
+@media(max-width:1100px){.two{grid-template-columns:1fr}.grid{grid-template-columns:1fr 1fr}}
+</style>
+</head>
+<body>
+<div class="app">
+  <aside class="side" id="side">
+    <div class="logo"><i>账</i><span class="txt">账户中心</span></div>
+    <nav class="nav" id="nav"><div class="nav-group">资料收集箱</div><a class="" onclick="go('new')"><span class="ico">＋</span><span class="txt">新建提交</span></a><a class="active" onclick="go('mine')"><span class="ico">☰</span><span class="txt">我的提交</span><span class="badge" title="已退回数">3</span></a></nav>
+    <button class="collapse-btn" id="collapseBtn" title="收起/展开菜单">«</button>
+  </aside>
+  <div class="main">
+    <header class="top">
+      <div class="crumb" id="crumb">账户中心 / 资料收集箱 / <b>我的提交</b></div>
+      <div class="sp"></div>
+      <div class="role">
+        <span>当前角色</span>
+        <select id="roleSel">
+          <option value="AE">AE（张伟）</option>
+          <option value="DT">Data Team（李娜）</option>
+        </select>
+        <div class="avatar" id="avatar">张</div>
+      </div>
+    </header>
+    <main class="content" id="view"><div class="page-h"><h2>我的提交</h2><div class="sp"></div><button class="btn primary" onclick="go('new')">＋ 新建提交</button></div>
+  <div class="card">
+    <div class="tabs"><a class="on" onclick="switchTab('all')">全部<span class="n">8</span></a><a class="" onclick="switchTab('待处理')">待处理<span class="n">2</span></a><a class="" onclick="switchTab('已完成')">已完成<span class="n">3</span></a><a class="" onclick="switchTab('已退回')">已退回<span class="n">3</span></a></div>
+    <div class="filter" style="margin-bottom:16px">
+    <div class="f"><span>申请编号</span><input class="input" id="q_id" maxlength="50" value="" placeholder="模糊搜索" oninput="onFilt('mine','id',this.value)"></div><div class="f"><span>账户号码</span><input class="input" id="q_acct" maxlength="50" value="" placeholder="模糊搜索" oninput="onFilt('mine','acct',this.value)"></div><div class="f"><span>资料类型</span><input class="input" id="q_type" maxlength="50" value="" placeholder="模糊搜索" oninput="onFilt('mine','type',this.value)"></div>
+    <div class="f"><span>提交时间</span><input type="date" class="input date" id="q_from" value="" onchange="onFiltNow('mine','from',this.value)"><span>至</span><input type="date" class="input date" id="q_to" value="" onchange="onFiltNow('mine','to',this.value)"><span class="errmsg" id="dErr" style="margin:0"></span></div>
+    
+    <div class="acts"><button class="btn primary" onclick="query('mine')">查询</button><button class="btn" onclick="resetFilt('mine')">重置</button></div>
+  </div>
+    <div id="tblBox"><table><thead><tr><th class="sortable" onclick="toggleSort('mine','id')" title="点击排序：升序 → 降序 → 取消">申请编号<i class="ar">⇅</i><span class="mg" title="在表头搜索申请编号" onclick="openHdr(event,'mine','id')"><svg viewBox="0 0 16 16" width="12" height="12"><circle cx="6.5" cy="6.5" r="4.5" fill="none" stroke="currentColor" stroke-width="1.6"></circle><path d="M10 10l4.2 4.2" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"></path></svg></span></th><th class="sortable" onclick="toggleSort('mine','acct')" title="点击排序：升序 → 降序 → 取消">账户号码<i class="ar">⇅</i><span class="mg" title="在表头搜索账户号码" onclick="openHdr(event,'mine','acct')"><svg viewBox="0 0 16 16" width="12" height="12"><circle cx="6.5" cy="6.5" r="4.5" fill="none" stroke="currentColor" stroke-width="1.6"></circle><path d="M10 10l4.2 4.2" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"></path></svg></span></th><th class="sortable" onclick="toggleSort('mine','type')" title="点击排序：升序 → 降序 → 取消">资料类型<i class="ar">⇅</i><span class="mg" title="在表头搜索资料类型" onclick="openHdr(event,'mine','type')"><svg viewBox="0 0 16 16" width="12" height="12"><circle cx="6.5" cy="6.5" r="4.5" fill="none" stroke="currentColor" stroke-width="1.6"></circle><path d="M10 10l4.2 4.2" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"></path></svg></span></th><th class="sortable" onclick="toggleSort('mine','time')" title="点击排序：升序 → 降序 → 取消">提交时间<i class="ar">⇅</i></th><th class="sortable" onclick="toggleSort('mine','ver')" title="点击排序：升序 → 降序 → 取消">版本<i class="ar">⇅</i></th><th class="sortable" onclick="toggleSort('mine','status')" title="点击排序：升序 → 降序 → 取消">状态<i class="ar">⇅</i></th><th>操作</th></tr></thead><tbody id="tbd"><tr><td class="mono">ZL202612020001</td><td class="mono">60018823</td><td class="wrap">身份证明文件更新</td><td style="position: relative;">2026-12-02 09:12:30</td><td><span class="vtag">V1</span></td><td><span class="st p">待处理</span></td><td><button class="link" onclick="go('detail','ZL202612020001','mine')">查看</button></td></tr><tr><td class="mono">ZL202611280003</td><td class="mono">60017456</td><td class="wrap">银行账户信息变更</td><td>2026-12-01 10:22:45</td><td><span class="vtag">V2</span></td><td><span class="st p">待处理</span></td><td><button class="link" onclick="go('detail','ZL202611280003','mine')">查看</button></td></tr><tr><td class="mono">ZL202611300004</td><td class="mono">60019230</td><td class="wrap">身份证明文件更新</td><td>2026-11-30 15:33:27</td><td><span class="vtag">V1</span></td><td><span class="st r">已退回</span></td><td><button class="link" onclick="go('detail','ZL202611300004','mine')">查看</button><button class="link red" onclick="go('resubmit','ZL202611300004','mine')">修改重提</button></td></tr><tr><td class="mono">ZL202611290001</td><td class="mono">60018001</td><td class="wrap">开户资料补充</td><td>2026-11-29 10:40:00</td><td><span class="vtag">V1</span></td><td><span class="st r">已退回</span></td><td><button class="link" onclick="go('detail','ZL202611290001','mine')">查看</button><button class="link red" onclick="go('resubmit','ZL202611290001','mine')">修改重提</button></td></tr><tr><td class="mono">ZL202611270002</td><td class="mono">60016677</td><td class="wrap">佣金协议</td><td>2026-11-27 13:15:09</td><td><span class="vtag">V1</span></td><td><span class="st r">已退回</span></td><td><button class="link" onclick="go('detail','ZL202611270002','mine')">查看</button><button class="link red" onclick="go('resubmit','ZL202611270002','mine')">修改重提</button></td></tr><tr><td class="mono">ZL202611250001</td><td class="mono">60015502</td><td class="wrap">W-8BEN 税务表格</td><td>2026-11-25 09:30:00</td><td><span class="vtag">V1</span></td><td><span class="st d">已完成</span></td><td><button class="link" onclick="go('detail','ZL202611250001','mine')">查看</button></td></tr><tr><td class="mono">ZL202611200002</td><td class="mono">60013318</td><td class="wrap">授权委托书</td><td>2026-11-20 11:02:15</td><td><span class="vtag">V1</span></td><td><span class="st d">已完成</span></td><td><button class="link" onclick="go('detail','ZL202611200002','mine')">查看</button></td></tr><tr><td class="mono">ZL202611180001</td><td class="mono">60012095</td><td class="wrap">地址证明</td><td>2026-11-18 16:20:40</td><td><span class="vtag">V1</span></td><td><span class="st d">已完成</span></td><td><button class="link" onclick="go('detail','ZL202611180001','mine')">查看</button></td></tr></tbody></table><div class="tbl-foot" id="tfoot"><span>共 8 条，默认按提交时间倒序</span></div></div>
+  </div></main>
+    <div class="proto-mark">原型 · mock 数据（刷新页面即重置）</div>
+  </div>
+</div>
+<div class="mask" id="mask"><div class="modal" id="modal"></div></div>
+<div class="toast" id="toast"></div>
+
+<script>
+/* ========== 常量 ========== */
+const USERS = { AE: '张伟', DT: '李娜' };
+const ALLOW_EXT = ['pdf', 'jpg', 'png', 'xlsx', 'docx', 'msg'];
+const MAX_SIZE = 20 * 1024 * 1024, MAX_FILES = 10;
+const S = { P: '待处理', D: '已完成', R: '已退回' };
+const ARCH = { Y: '已归档', N: '未归档' };
+/* 影像类型：来自 ODS 影像中心接口（prototype 用 mock） */
+const IMG_TYPES = ['开户资料', '身份证明文件', '银行账户资料', '税务文件', '授权文件', '佣金协议', '地址证明', '其他'];
+const ARCH_DEMO = { typeFail: false, archFail: false };
+
+/* ========== Mock 数据 ========== */
+function seed(id, account, submitter, vers, res) {
+  const r = { id, account, submitter, versions: [], logs: [], status: S.P, handler: '', handleTime: '', handleNote: '', archive: { status: ARCH.N, types: [], by: '', time: '' } };
+  vers.forEach((v, i) => {
+    r.versions.push({ v: i + 1, type: v.type, desc: v.desc || '', files: v.files.map(f => ({ name: f[0], size: f[1] })), time: v.time, returnReason: v.ret ? v.ret.reason : '' });
+    r.logs.push({ op: submitter, time: v.time, action: i ? '重提' : '提交', v: i + 1, note: i ? '按退回意见修改后重新提交' : '' });
+    if (v.ret) r.logs.push({ op: v.ret.by, time: v.ret.time, action: '退回', v: i + 1, note: v.ret.reason });
+  });
+  if (res) {
+    r.status = res.s; r.handler = res.by; r.handleTime = res.time; r.handleNote = res.note || '';
+    r.logs.push({ op: res.by, time: res.time, action: res.s === S.D ? '标记完成' : '退回', v: r.versions.length, note: res.note || '' });
+    if (res.s === S.R) r.versions[r.versions.length - 1].returnReason = res.note;
+    if (res.s === S.D) {
+      r.archive = res.arch || { status: ARCH.Y, types: ['税务文件'], by: res.by, time: res.time };
+      r.logs.push(r.archive.status === ARCH.Y
+        ? { op: res.by, time: r.archive.time, action: '归档', v: r.versions.length, note: `影像类型：${r.archive.types.join('、')}；V${r.versions.length} 共 ${r.versions[r.versions.length - 1].files.length} 个附件已归档至影像中心` }
+        : { op: res.by, time: res.time, action: '归档失败', v: r.versions.length, note: '影像中心归档接口超时，可在已审核页补归档' });
+    }
+  }
+  return r;
+}
+const MB = 1024 * 1024;
+let DB = [
+  seed('ZL202612020001', '60018823', '张伟', [{ type: '身份证明文件更新', desc: '客户身份证已换发新证，附正反面扫描件。', files: [['身份证正面.jpg', 1.2 * MB], ['身份证反面.jpg', 1.1 * MB]], time: '2026-12-02 09:12:30' }]),
+  seed('ZL202611280003', '60017456', '张伟', [
+    { type: '银行账户信息变更', desc: '客户更换出入金银行卡。', files: [['银行卡变更申请表.pdf', 860 * 1024]], time: '2026-11-28 14:05:11', ret: { by: '李娜', time: '2026-11-28 16:40:02', reason: '缺少新银行卡正面复印件，请补充后重提。' } },
+    { type: '银行账户信息变更', desc: '客户更换出入金银行卡，已补充新卡复印件。', files: [['银行卡变更申请表.pdf', 860 * 1024], ['新银行卡正面.png', 2.3 * MB]], time: '2026-12-01 10:22:45' }
+  ]),
+  seed('ZL202611250001', '60015502', '张伟', [{ type: 'W-8BEN 税务表格', desc: '客户 W-8BEN 到期更新。', files: [['W-8BEN_2026.pdf', 540 * 1024]], time: '2026-11-25 09:30:00' }], { s: S.D, by: '李娜', time: '2026-11-25 15:10:20', note: '已核对签名与日期。' }),
+  seed('ZL202611200002', '60013318', '张伟', [{ type: '授权委托书', desc: '', files: [['授权委托书.pdf', 1.6 * MB], ['被授权人身份证.jpg', 980 * 1024]], time: '2026-11-20 11:02:15' }], { s: S.D, by: '赵敏', time: '2026-11-21 09:45:33', note: '', arch: { status: ARCH.N, types: [], by: '', time: '' } }),
+  seed('ZL202611180001', '60012095', '张伟', [{ type: '地址证明', desc: '客户住址变更，附水电费账单。', files: [['水费账单_2611.pdf', 420 * 1024]], time: '2026-11-18 16:20:40' }], { s: S.D, by: '李娜', time: '2026-11-19 10:05:12', note: '账单日期在 3 个月内，有效。', arch: { status: ARCH.Y, types: ['地址证明'], by: '李娜', time: '2026-11-19 10:05:50' } }),
+  seed('ZL202611270002', '60016677', '张伟', [{ type: '佣金协议', desc: '客户新签佣金协议。', files: [['佣金协议.docx', 210 * 1024]], time: '2026-11-27 13:15:09' }], { s: S.R, by: '李娜', time: '2026-11-27 17:02:40', note: '协议缺少客户签字页，请上传签字后的扫描件（PDF）。' }),
+  seed('ZL202611290001', '60018001', '张伟', [{ type: '开户资料补充', desc: '补充职业及收入证明。', files: [['收入证明.jpg', 3.4 * MB]], time: '2026-11-29 10:40:00' }], { s: S.R, by: '赵敏', time: '2026-11-30 09:12:18', note: '图片模糊无法辨认，请重新拍摄清晰件。' }),
+  seed('ZL202611300004', '60019230', '张伟', [{ type: '身份证明文件更新', desc: '护照更新。', files: [['护照首页.png', 1.9 * MB]], time: '2026-11-30 15:33:27' }], { s: S.R, by: '李娜', time: '2026-12-01 11:20:05', note: '护照有效期页缺失。' }),
+  seed('ZL202612010002', '60020118', '王强', [{ type: '银行账户信息变更', desc: '', files: [['变更申请表.pdf', 700 * 1024], ['银行卡.jpg', 1.4 * MB]], time: '2026-12-01 16:48:55' }]),
+  seed('ZL202611260001', '60014409', '王强', [{ type: '地址证明', desc: '', files: [['电费账单.pdf', 380 * 1024]], time: '2026-11-26 10:10:10' }], { s: S.D, by: '李娜', time: '2026-11-26 14:30:00', note: '', arch: { status: ARCH.Y, types: ['地址证明'], by: '李娜', time: '2026-11-26 14:30:22' } }),
+  seed('ZL202612020002', '60021555', '刘芳', [{ type: '授权委托书', desc: '新增交易授权人。', files: [['授权书.pdf', 1.1 * MB]], time: '2026-12-02 10:05:00' }]),
+  seed('ZL202611240002', '60011876', '刘芳', [{ type: 'W-8BEN 税务表格', desc: '', files: [['W8BEN.xlsx', 96 * 1024]], time: '2026-11-24 09:00:00' }], { s: S.R, by: '赵敏', time: '2026-11-24 13:22:11', note: '需提交签字原件扫描 PDF，不接受 Excel。' })
+];
+
+/* 时间统一精确到分钟（YYYY-MM-DD HH:MM）：初始化即归一，展示/导出/排序一致 */
+const tmin = t => (t ? String(t).slice(0, 16) : t);
+DB.forEach(r => {
+  r.versions.forEach(v => { v.time = tmin(v.time); });
+  r.handleTime = tmin(r.handleTime);
+  r.archive.time = tmin(r.archive.time);
+  r.logs.forEach(l => { l.time = tmin(l.time); });
+});
+
+/* ========== 状态 ========== */
+let role = 'AE';
+let route = { page: 'new', id: null, from: null };
+let mineTab = 'all';
+let detailVer = null;
+let form = null;
+const filt = { mine: {}, pending: {}, reviewed: {} };
+const sort = { mine: { key: '', dir: '' }, pending: { key: '', dir: '' }, reviewed: { key: '', dir: '' } };
+let lastRows = [];
+const dbT = {};
+let hdr = { kind: '', key: '' };
+const MG = '<svg viewBox="0 0 16 16" width="12" height="12"><circle cx="6.5" cy="6.5" r="4.5" fill="none" stroke="currentColor" stroke-width="1.6"/><path d="M10 10l4.2 4.2" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg>';
+
+/* ========== 工具 ========== */
+const $ = s => document.querySelector(s);
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const pad = (n, l = 2) => String(n).padStart(l, '0');
+function now() { const d = new Date(); return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())} ${pad(d.getHours())}:${pad(d.getMinutes())}`; }
+function fmtSize(b) { return b >= MB ? (b / MB).toFixed(1) + ' MB' : Math.max(1, Math.round(b / 1024)) + ' KB'; }
+const extOf = n => (n.split('.').pop() || '').toLowerCase();
+const cur = r => r.versions[r.versions.length - 1];
+const me = () => USERS[role];
+const find = id => DB.find(r => r.id === id);
+function stTag(s) { return `<span class="st ${s === S.P ? 'p' : s === S.D ? 'd' : 'r'}">${s}</span>`; }
+function newId() {
+  const d = now().slice(0, 10).replace(/-/g, '');
+  const n = DB.filter(r => r.id.startsWith('ZL' + d)).length + 1;
+  return 'ZL' + d + pad(n, 4);
+}
+let toastT;
+function toast(msg, err) { const t = $('#toast'); t.textContent = msg; t.className = 'toast show' + (err ? ' err' : ''); clearTimeout(toastT); toastT = setTimeout(() => t.className = 'toast', 2200); }
+function log(r, action, note, v) { r.logs.push({ op: me(), time: now(), action, v: v || r.versions.length, note: note || '' }); }
+const byTimeDesc = (a, b) => cur(b).time.localeCompare(cur(a).time);
+
+/* ========== F16 模糊搜索 / F17 表头排序 ========== */
+/* 可排序列（= 截图框选列，已移除「版本」）；操作列不参与排序 */
+const COLS = {
+  mine: [['id', '申请编号'], ['acct', '账户号码'], ['type', '资料类型'], ['time', '提交时间'], ['status', '状态']],
+  pending: [['id', '申请编号'], ['acct', '账户号码'], ['type', '资料类型'], ['sub', '提交人'], ['time', '提交时间'], ['files', '附件数']],
+  reviewed: [['id', '申请编号'], ['acct', '账户号码'], ['type', '资料类型'], ['sub', '提交人'], ['time', '提交时间'], ['files', '附件数'], ['handler', '处理人'], ['htime', '处理时间'], ['status', '结果'], ['arch', '归档状态']]
+};
+/* 模糊搜索字段（逐字段）：申请编号按编号唯一定位，不提供模糊搜索；附件数/状态/结果/归档状态/时间同理不提供 */
+const F_FIELDS = { mine: ['acct', 'type'], pending: ['acct', 'type', 'sub'], reviewed: ['acct', 'type', 'sub', 'handler'] };
+const F_LABEL = { id: '申请编号', acct: '账户号码', type: '资料类型', sub: '提交人', handler: '处理人' };
+/* 业务序：状态 待处理→已完成→已退回；归档状态 未归档→已归档 */
+const STATUS_ORDER = { [S.P]: 1, [S.D]: 2, [S.R]: 3 };
+const ARCH_ORDER = { [ARCH.N]: 1, [ARCH.Y]: 2 };
+/* 模糊匹配：去首尾空格、忽略大小写、字面量包含（% _ * 不作通配） */
+const norm = s => String(s ?? '').trim().toLowerCase();
+const hit = (val, kw) => !kw || norm(val).includes(norm(kw));
+function sortVal(r, k) {
+  const c = cur(r);
+  switch (k) {
+    case 'id': return { t: 's', v: r.id };
+    case 'acct': return { t: 'n', v: Number(r.account) || 0 };
+    case 'type': return { t: 's', v: c.type };
+    case 'sub': return { t: 's', v: r.submitter };
+    case 'time': return { t: 's', v: c.time };
+    case 'files': return { t: 'n', v: c.files.length };
+    case 'handler': return { t: 's', v: r.handler, e: !r.handler };
+    case 'htime': return { t: 's', v: r.handleTime, e: !r.handleTime };
+    case 'status': return { t: 'n', v: STATUS_ORDER[r.status] || 9 };
+    case 'arch': return r.status === S.R ? { t: 'n', v: 9, e: true } : { t: 'n', v: ARCH_ORDER[r.archive.status] || 9 };
+  }
+  return { t: 's', v: '' };
+}
+/* 空值恒排末尾；同值以申请编号升序兜底，保证顺序稳定 */
+function cmpRows(a, b, k, dir) {
+  const A = sortVal(a, k), B = sortVal(b, k), ae = !!A.e, be = !!B.e;
+  if (ae || be) { if (ae && be) return a.id.localeCompare(b.id); return ae ? 1 : -1; }
+  const c = A.t === 'n' ? A.v - B.v : String(A.v).localeCompare(String(B.v), 'zh-CN');
+  if (!c) return a.id.localeCompare(b.id);
+  return dir === 'asc' ? c : -c;
+}
+function orderRows(kind, rows) {
+  const s = sort[kind], out = rows.slice();
+  if (s.key) out.sort((a, b) => cmpRows(a, b, s.key, s.dir));
+  else out.sort(kind === 'reviewed' ? (a, b) => (b.handleTime || '').localeCompare(a.handleTime || '') : byTimeDesc);
+  return out;
+}
+function filterRows(kind) {
+  const f = filt[kind];
+  let rows = DB.filter(r => kind === 'mine' ? r.submitter === me() : kind === 'pending' ? r.status === S.P : r.status !== S.P);
+  if (kind === 'mine' && mineTab !== 'all') rows = rows.filter(r => r.status === mineTab);
+  if (f.acct) rows = rows.filter(r => hit(r.account, f.acct));
+  if (f.type) rows = rows.filter(r => hit(cur(r).type, f.type));
+  if (f.sub) rows = rows.filter(r => hit(r.submitter, f.sub));
+  if (f.handler) rows = rows.filter(r => hit(r.handler, f.handler));
+  if (f.from) rows = rows.filter(r => cur(r).time.slice(0, 10) >= f.from);
+  if (f.to) rows = rows.filter(r => cur(r).time.slice(0, 10) <= f.to);
+  if (f.st) rows = rows.filter(r => r.status === f.st);
+  return orderRows(kind, rows);
+}
+/* 三态排序：升序 → 降序 → 取消（恢复默认顺序） */
+function toggleSort(kind, key) {
+  const s = sort[kind];
+  if (s.key !== key) { s.key = key; s.dir = 'asc'; }
+  else if (s.dir === 'asc') s.dir = 'desc';
+  else { s.key = ''; s.dir = ''; }
+  syncUrl(); renderTable(kind);
+}
+function th(kind, key, label) {
+  const s = sort[kind], on = s.key === key, searchable = F_FIELDS[kind].includes(key);
+  const ar = `<i class="ar">${on ? (s.dir === 'asc' ? '▲' : '▼') : '⇅'}</i>`;
+  if (hdr.kind === kind && hdr.key === key) {
+    return `<th class="sortable hs${on ? ' ' + s.dir : ''}" onclick="toggleSort('${kind}','${key}')"><span class="hs-box" onclick="event.stopPropagation()"><input class="hs-input" id="hsInput" maxlength="50" value="${esc(filt[kind][key] || '')}" placeholder="搜索${label}" oninput="onHdrFilt('${kind}','${key}',this.value)" onkeydown="hdrKey(event,'${kind}','${key}')"><span class="hs-x" title="清除该列搜索" onclick="clearHdr(event,'${kind}','${key}')">×</span></span>${ar}</th>`;
+  }
+  const mg = searchable ? `<span class="mg${filt[kind][key] ? ' on' : ''}" title="在表头搜索${label}" onclick="openHdr(event,'${kind}','${key}')">${MG}</span>` : '';
+  return `<th class="sortable${on ? ' ' + s.dir : ''}" onclick="toggleSort('${kind}','${key}')" title="点击排序：升序 → 降序 → 取消">${label}${ar}${mg}</th>`;
+}
+/* ========== F18 列显示设置 ========== */
+const COL_KEY = 'zlsjx.cols.';
+const visCols = {};
+['mine', 'pending', 'reviewed'].forEach(k => {
+  let saved = null;
+  try { saved = JSON.parse(localStorage.getItem(COL_KEY + k) || 'null'); } catch (e) { saved = null; }
+  const valid = Array.isArray(saved) ? COLS[k].map(c => c[0]).filter(x => saved.includes(x)) : [];
+  visCols[k] = valid.length ? valid : COLS[k].map(c => c[0]);
+});
+const shownCols = kind => COLS[kind].filter(c => visCols[kind].includes(c[0]));
+function saveCols(kind) { try { localStorage.setItem(COL_KEY + kind, JSON.stringify(visCols[kind])); } catch (e) { } }
+function toggleColPanel(kind, e) {
+  e.stopPropagation();
+  const p = $('#colPanel'); if (!p) return;
+  const on = !p.classList.contains('show');
+  document.querySelectorAll('.colpanel.show').forEach(x => x.classList.remove('show'));
+  if (on) p.classList.add('show');
+}
+function toggleCol(kind, key, on, el) {
+  if (on) { if (!visCols[kind].includes(key)) visCols[kind].push(key); }
+  else {
+    if (visCols[kind].length === 1) { el.checked = true; return toast('至少保留 1 列', true); }
+    visCols[kind] = visCols[kind].filter(k => k !== key);
+  }
+  visCols[kind] = COLS[kind].map(c => c[0]).filter(k => visCols[kind].includes(k));
+  saveCols(kind);
+  if (hdr.kind === kind && !visCols[kind].includes(hdr.key)) hdr = { kind: '', key: '' };
+  renderTable(kind);
+}
+function resetCols(kind, e) {
+  e.stopPropagation();
+  visCols[kind] = COLS[kind].map(c => c[0]);
+  saveCols(kind);
+  renderTable(kind);
+  document.querySelectorAll('.colpanel input[type=checkbox]').forEach(x => { x.checked = true; });
+}
+function colSetting(kind) {
+  return `<div class="colset"><button class="btn" title="列显示设置" onclick="toggleColPanel('${kind}',event)">⚙</button>
+    <div class="colpanel" id="colPanel"><div class="ct">显示列<a href="javascript:;" onclick="resetCols('${kind}',event)">恢复默认</a></div>
+    ${COLS[kind].map(([k, t]) => `<label><input type="checkbox" ${visCols[kind].includes(k) ? 'checked' : ''} onchange="toggleCol('${kind}','${k}',this.checked,this)">${t}</label>`).join('')}
+    </div></div>`;
+}
+function filterBar(kind, f) {
+  return `<div class="filter" style="margin-bottom:16px">
+    ${F_FIELDS[kind].map(n => `<div class="f"><span>${F_LABEL[n]}</span><input class="input" id="q_${n}" maxlength="50" value="${esc(f[n] || '')}" placeholder="模糊搜索" oninput="onFilt('${kind}','${n}',this.value)"></div>`).join('')}
+    <div class="f"><span>提交时间</span><input type="date" class="input date" id="q_from" value="${f.from || ''}" onchange="onFiltNow('${kind}','from',this.value)"><span>至</span><input type="date" class="input date" id="q_to" value="${f.to || ''}" onchange="onFiltNow('${kind}','to',this.value)"><span class="errmsg" id="dErr" style="margin:0"></span></div>
+    ${kind === 'reviewed' ? `<div class="f"><span>状态</span><select class="select" id="q_st" style="width:120px" onchange="onFiltNow('reviewed','st',this.value)"><option value="">全部</option><option ${f.st === S.D ? 'selected' : ''}>${S.D}</option><option ${f.st === S.R ? 'selected' : ''}>${S.R}</option></select></div>` : ''}
+    <div class="acts"><button class="btn primary" onclick="query('${kind}')">查询</button><button class="btn" onclick="resetFilt('${kind}')">重置</button>${colSetting(kind)}</div>
+  </div>`;
+}
+function cellHtml(kind, r, k) {
+  const c = cur(r);
+  switch (k) {
+    case 'id': return `<td class="mono">${r.id}</td>`;
+    case 'acct': return `<td class="mono">${esc(r.account)}</td>`;
+    case 'type': return `<td class="wrap">${esc(c.type)}</td>`;
+    case 'sub': return `<td>${esc(r.submitter)}</td>`;
+    case 'time': return `<td>${c.time}</td>`;
+    case 'files': return `<td>${c.files.length}</td>`;
+    case 'handler': return `<td>${esc(r.handler)}</td>`;
+    case 'htime': return `<td>${r.handleTime}</td>`;
+    case 'status': return `<td>${stTag(r.status)}</td>`;
+    case 'arch': return `<td>${r.status === S.R ? '—' : `<span class="st ${r.archive.status === ARCH.Y ? 'g' : 'n'}">${r.archive.status}</span>`}</td>`;
+  }
+  return '<td></td>';
+}
+function rowHtml(kind, r) {
+  const act = kind === 'mine'
+    ? `<button class="link" onclick="go('detail','${r.id}','mine')">查看</button>${r.status === S.R ? `<button class="link red" onclick="go('resubmit','${r.id}','mine')">修改重提</button>` : ''}`
+    : `<button class="link" onclick="go('detail','${r.id}','${kind}')">查看</button><button class="link" onclick="packDl('${r.id}')">打包下载</button>${kind === 'reviewed' && r.status === S.D && r.archive.status === ARCH.N ? `<button class="link" onclick="openReArch('${r.id}')">补归档</button>` : ''}`;
+  return `<tr>${shownCols(kind).map(([k]) => cellHtml(kind, r, k)).join('')}<td>${act}</td></tr>`;
+}
+/* 表头与表体分开重绘：表头搜索框输入时不重建表头，保持焦点 */
+function renderHead(kind) {
+  const box = $('#tblBox'); if (!box) return;
+  const cols = shownCols(kind);
+  box.innerHTML = `<table><thead><tr>${cols.map(([k, t]) => th(kind, k, t)).join('')}<th>操作</th></tr></thead><tbody id="tbd"></tbody></table><div class="tbl-foot" id="tfoot"></div>`;
+  if (hdr.kind === kind && hdr.key) { const i = $('#hsInput'); if (i) { i.focus(); i.select(); } }
+}
+function renderBody(kind) {
+  const tbd = $('#tbd'); if (!tbd) return;
+  const f = filt[kind], cols = shownCols(kind), bad = !!(f.from && f.to && f.from > f.to);
+  const err = $('#dErr'); if (err) err.textContent = bad ? '开始时间不能晚于结束时间' : '';
+  const rows = bad ? [] : filterRows(kind);
+  lastRows = rows;
+  const s = sort[kind], all = COLS[kind];
+  const sortTxt = s.key ? `按${(all.find(c => c[0] === s.key) || [0, s.key])[1]}${s.dir === 'asc' ? '升序' : '降序'}` : `默认按${kind === 'reviewed' ? '处理' : '提交'}时间倒序`;
+  const hasF = Object.values(f).some(Boolean) || (kind === 'mine' && mineTab !== 'all');
+  tbd.innerHTML = rows.map(r => rowHtml(kind, r)).join('') || `<tr><td colspan="${cols.length + 1}" class="empty">${bad ? '开始时间不能晚于结束时间，请调整后重试' : '暂无符合条件的资料'}${hasF && !bad ? `<div style="margin-top:10px"><button class="btn sm" onclick="resetFilt('${kind}')">清空筛选</button></div>` : ''}</td></tr>`;
+  const tf = $('#tfoot'); if (tf) tf.innerHTML = `<span>共 ${rows.length} 条，${sortTxt}</span>`;
+}
+function renderTable(kind) { renderHead(kind); renderBody(kind); }
+/* F16 表头搜索：仅可模糊搜索的列显示放大镜，点击后在该列表头内直接输入 */
+function openHdr(e, kind, key) { e.stopPropagation(); hdr = { kind, key }; renderHead(kind); }
+function closeHdr(kind) { if (hdr.kind !== kind) return; hdr = { kind: '', key: '' }; renderHead(kind); }
+function clearHdr(e, kind, key) { e.stopPropagation(); filt[kind][key] = ''; const q = $('#q_' + key); if (q) q.value = ''; clearTimeout(dbT[kind]); syncUrl(); renderTable(kind); }
+function hdrKey(e, kind) { if (e.key === 'Enter' || e.key === 'Escape') { e.preventDefault(); closeHdr(kind); } }
+function onHdrFilt(kind, key, val) {
+  filt[kind][key] = val.trim();
+  const q = $('#q_' + key); if (q) q.value = val;
+  clearTimeout(dbT[kind]);
+  dbT[kind] = setTimeout(() => { syncUrl(); renderBody(kind); }, 300);
+}
+/* 实时触发：输入停止 300ms 后生效 */
+function onFilt(kind, name, val) {
+  filt[kind][name] = val.trim();
+  clearTimeout(dbT[kind]);
+  dbT[kind] = setTimeout(() => { syncUrl(); renderTable(kind); }, 300);
+}
+function onFiltNow(kind, name, val) { filt[kind][name] = val; clearTimeout(dbT[kind]); syncUrl(); renderTable(kind); }
+function query(kind) {
+  clearTimeout(dbT[kind]);
+  [...F_FIELDS[kind], 'from', 'to', 'st'].forEach(n => { const el = $('#q_' + n); if (el) filt[kind][n] = el.value.trim(); });
+  syncUrl(); renderTable(kind);
+}
+/* 重置仅清筛选，排序保持 */
+function resetFilt(kind) { clearTimeout(dbT[kind]); filt[kind] = {}; hdr = { kind: '', key: '' }; syncUrl(); render(); }
+/* URL 持久化：筛选 + 排序 + 当前列表页 */
+function syncUrl() {
+  const p = new URLSearchParams();
+  p.set('p', route.page === 'detail' || route.page === 'resubmit' ? route.from : route.page);
+  ['mine', 'pending', 'reviewed'].forEach(k => {
+    Object.keys(filt[k]).forEach(n => { if (filt[k][n]) p.set(k + '.' + n, filt[k][n]); });
+    if (sort[k].key) { p.set(k + '.sort', sort[k].key); p.set(k + '.dir', sort[k].dir); }
+  });
+  const q = p.toString();
+  try { history.replaceState(null, '', '#' + q); } catch (e) { location.hash = q; }
+}
+function loadUrl() {
+  const q = new URLSearchParams(location.hash.replace(/^#/, ''));
+  const p = q.get('p');
+  if (p === 'pending' || p === 'reviewed') { role = 'DT'; route = { page: p, id: null, from: null }; }
+  else if (p === 'mine') { role = 'AE'; route = { page: 'mine', id: null, from: null }; }
+  ['mine', 'pending', 'reviewed'].forEach(k => {
+    [...F_FIELDS[k], 'from', 'to'].forEach(n => { const v = q.get(k + '.' + n); if (v) filt[k][n] = v.slice(0, 50); });
+    const st = q.get(k + '.st'); if (k === 'reviewed' && (st === S.D || st === S.R)) filt[k].st = st;
+    const sk = q.get(k + '.sort'), sd = q.get(k + '.dir');
+    if (sk && COLS[k].some(c => c[0] === sk) && (sd === 'asc' || sd === 'desc')) sort[k] = { key: sk, dir: sd };
+  });
+  $('#roleSel').value = role;
+}
+
+/* ========== 导航 ========== */
+const MENUS = {
+  AE: [{ k: 'new', t: '新建提交', i: '＋' }, { k: 'mine', t: '我的提交', i: '☰', badge: () => DB.filter(r => r.submitter === me() && r.status === S.R).length }],
+  DT: [{ k: 'pending', t: '待审核', i: '◷', badge: () => DB.filter(r => r.status === S.P).length }, { k: 'reviewed', t: '已审核', i: '✓' }]
+};
+const TITLES = { new: '新建提交', mine: '我的提交', resubmit: '修改重提', pending: '待审核', reviewed: '已审核', detail: '资料详情' };
+
+function go(page, id, from) {
+  route = { page, id: id || null, from: from || (page === 'detail' || page === 'resubmit' ? route.page === 'detail' ? route.from : route.page : null) };
+  if (page === 'detail') detailVer = null;
+  hdr = { kind: '', key: '' };
+  syncUrl();
+  render();
+  window.scrollTo(0, 0);
+}
+function renderNav() {
+  const active = route.page === 'detail' || route.page === 'resubmit' ? route.from : route.page;
+  $('#nav').innerHTML = `<div class="nav-group">资料收集箱</div>` + MENUS[role].map(m => {
+    const b = m.badge ? m.badge() : 0;
+    return `<a class="${active === m.k ? 'active' : ''}" onclick="go('${m.k}')"><span class="ico">${m.i}</span><span class="txt">${m.t}</span>${b ? `<span class="badge" title="${m.k === 'mine' ? '已退回数' : '待处理数'}">${b}</span>` : ''}</a>`;
+  }).join('');
+  const parent = route.from ? ` / ${TITLES[route.from]}` : '';
+  $('#crumb').innerHTML = `账户中心 / 资料收集箱${parent} / <b>${TITLES[route.page]}</b>`;
+  $('#avatar').textContent = me()[0];
+}
+function render() {
+  const allowed = role === 'AE' ? ['new', 'mine', 'resubmit', 'detail'] : ['pending', 'reviewed', 'detail'];
+  if (!allowed.includes(route.page)) route = { page: role === 'AE' ? 'new' : 'pending', id: null, from: null };
+  renderNav();
+  const v = $('#view');
+  ({ new: () => renderForm(v), resubmit: () => renderForm(v, find(route.id)), mine: () => renderMine(v), pending: () => renderDT(v, 'pending'), reviewed: () => renderDT(v, 'reviewed'), detail: () => renderDetail(v) })[route.page]();
+}
+
+/* ========== F01/F03 新建提交 & 修改重提 ========== */
+function renderForm(v, rec) {
+  if (rec && (rec.submitter !== me() || rec.status !== S.R)) { v.innerHTML = `<div class="card noauth">该申请当前不可重提（仅本人提交且状态为「已退回」时可操作）。<br><br><button class="btn" onclick="go('mine')">返回我的提交</button></div>`; return; }
+  const c = rec ? cur(rec) : null;
+  form = { rec, files: c ? c.files.map(f => ({ ...f })) : [], fileErr: [] };
+  v.innerHTML = `
+  <div class="page-h"><h2>${rec ? '修改重提' : '新建提交'}</h2>${rec ? `<span class="mono" style="color:var(--sub)">${rec.id}</span><span class="vtag">V${c.v} → V${c.v + 1}</span>` : ''}</div>
+  ${rec ? `<div class="alert red"><b>退回原因：</b><span>${esc(c.returnReason)}</span><span style="margin-left:auto;color:var(--muted);white-space:nowrap">${esc(rec.handler)} · ${rec.handleTime}</span></div>` : `<div class="alert blue">提交后资料进入 Data Team「待审核」队列，处理结果可在「我的提交」中跟踪。</div>`}
+  <div class="card"><div class="form">
+    <div class="fi"><label class="req">账户号码</label><div class="ctl">
+      <input class="input" id="fAcct" maxlength="20" placeholder="请输入客户账户号码" value="${rec ? esc(rec.account) : ''}" ${rec ? 'readonly' : ''}>
+      ${rec ? `<div class="hint"><span>重提时账户号码不可修改<span class="tag-warn">待确认：是否可改</span></span></div>` : `<div class="hint"><span>格式校验规则、是否校验账户存在<span class="tag-warn">待确认</span></span></div>`}
+      <div class="errmsg" id="eAcct"></div></div></div>
+    <div class="fi"><label class="req">资料类型</label><div class="ctl">
+      <input class="input" id="fType" maxlength="50" placeholder="请输入资料类型，如：身份证明文件更新" value="${c ? esc(c.type) : ''}">
+      <div class="hint"><span>自由填写</span><span id="cType">0/50</span></div><div class="errmsg" id="eType"></div></div></div>
+    <div class="fi"><label>说明</label><div class="ctl">
+      <textarea class="textarea" id="fDesc" maxlength="500" placeholder="补充说明资料内容、变更原因等（选填）">${c ? esc(c.desc) : ''}</textarea>
+      <div class="hint"><span></span><span id="cDesc">0/500</span></div></div></div>
+    <div class="fi"><label class="req">附件</label><div class="ctl">
+      <div class="drop" id="drop"><div class="big">⇪</div><p>点击或拖拽文件到此处上传</p>
+        <small>支持 PDF / JPG / PNG / XLSX / DOCX / MSG（邮件格式），单个文件 ≤ 20MB（正式环境按 ODS 存储限制），最多 10 个</small></div>
+      <input type="file" id="fFile" multiple accept=".pdf,.jpg,.png,.xlsx,.docx,.msg" hidden>
+      <div class="errmsg" id="eFile"></div>
+      <div class="flist" id="flist"></div></div></div>
+    <div class="fi"><label></label><div class="ctl" style="display:flex;gap:8px">
+      <button class="btn primary" onclick="submitForm()">${rec ? '重新提交' : '提交'}</button>
+      <button class="btn" onclick="${rec ? `go('detail','${rec.id}','mine')` : `resetForm()`}">${rec ? '取消' : '重置'}</button></div></div>
+  </div></div>`;
+  const cnt = (id, cid, max) => { const el = $(id); const u = () => $(cid).textContent = el.value.length + '/' + max; el.addEventListener('input', u); u(); };
+  cnt('#fType', '#cType', 50); cnt('#fDesc', '#cDesc', 500);
+  const drop = $('#drop'), fi = $('#fFile');
+  drop.onclick = () => fi.click();
+  fi.onchange = () => { addFiles(fi.files); fi.value = ''; };
+  drop.ondragover = e => { e.preventDefault(); drop.classList.add('over'); };
+  drop.ondragleave = () => drop.classList.remove('over');
+  drop.ondrop = e => { e.preventDefault(); drop.classList.remove('over'); addFiles(e.dataTransfer.files); };
+  renderFiles();
+}
+function resetForm() { renderForm($('#view')); }
+function addFiles(list) {
+  const errs = [];
+  [...list].forEach(f => {
+    if (!ALLOW_EXT.includes(extOf(f.name))) return errs.push(`「${f.name}」格式不支持`);
+    if (f.size > MAX_SIZE) return errs.push(`「${f.name}」超过 20MB`);
+    if (form.files.length >= MAX_FILES) return errs.push(`「${f.name}」未添加：最多 10 个附件`);
+    form.files.push({ name: f.name, size: f.size });
+  });
+  $('#eFile').textContent = errs.join('；');
+  renderFiles();
+}
+function rmFile(i) { form.files.splice(i, 1); renderFiles(); }
+function renderFiles() {
+  $('#flist').innerHTML = form.files.map((f, i) => `<div class="frow"><span class="ext">${extOf(f.name)}</span><span class="fn" title="${esc(f.name)}">${esc(f.name)}</span><span class="fs">${fmtSize(f.size)}</span><button class="link red" onclick="rmFile(${i})">删除</button></div>`).join('')
+    + (form.files.length ? `<div class="hint"><span>已选 ${form.files.length}/10 个</span></div>` : '');
+}
+function submitForm() {
+  const acct = $('#fAcct').value.trim(), type = $('#fType').value.trim(), desc = $('#fDesc').value.trim();
+  let ok = true;
+  const setE = (id, inp, msg) => { $(id).textContent = msg; if (inp) $(inp).classList.toggle('err', !!msg); if (msg) ok = false; };
+  setE('#eAcct', '#fAcct', acct ? '' : '请输入账户号码');
+  setE('#eType', '#fType', type ? '' : '请输入资料类型');
+  if (!form.files.length) { $('#eFile').textContent = '请至少上传 1 个附件'; ok = false; }
+  if (!ok) return toast('请完善必填项', true);
+  const t = now(), files = form.files.map(f => ({ ...f }));
+  if (form.rec) {
+    const r = form.rec;
+    if (r.status !== S.R) return toast('该申请状态已变更，无法重提', true);
+    r.versions.push({ v: r.versions.length + 1, type, desc, files, time: t, returnReason: '' });
+    Object.assign(r, { status: S.P, handler: '', handleTime: '', handleNote: '' });
+    log(r, '重提', '按退回意见修改后重新提交');
+    toast(`已重新提交，版本更新为 V${r.versions.length}`);
+    go('detail', r.id, 'mine');
+  } else {
+    const r = { id: newId(), account: acct, submitter: me(), versions: [{ v: 1, type, desc, files, time: t, returnReason: '' }], logs: [], status: S.P, handler: '', handleTime: '', handleNote: '', archive: { status: ARCH.N, types: [], by: '', time: '' } };
+    DB.unshift(r); log(r, '提交', '');
+    toast('提交成功，申请编号 ' + r.id);
+    go('detail', r.id, 'mine');
+  }
+}
+
+/* ========== F02 我的提交 ========== */
+function renderMine(v) {
+  const mine = DB.filter(r => r.submitter === me());
+  const tabs = [['all', '全部'], [S.P, S.P], [S.D, S.D], [S.R, S.R]];
+  v.innerHTML = `<div class="page-h"><h2>我的提交</h2><div class="sp"></div><button class="btn primary" onclick="go('new')">＋ 新建提交</button></div>
+  <div class="card">
+    <div class="tabs">${tabs.map(([k, t]) => `<a class="${mineTab === k ? 'on' : ''}" onclick="switchTab('${k}')">${t}<span class="n">${k === 'all' ? mine.length : mine.filter(r => r.status === k).length}</span></a>`).join('')}</div>
+    ${filterBar('mine', filt.mine)}
+    <div id="tblBox"></div>
+  </div>`;
+  renderTable('mine');
+}
+/* 切换页签：清空筛选条件与排序 */
+function switchTab(k) { mineTab = k; filt.mine = {}; sort.mine = { key: '', dir: '' }; hdr = { kind: '', key: '' }; syncUrl(); render(); }
+
+/* ========== F04/F05/F06 Data Team 列表 ========== */
+function renderDT(v, kind) {
+  const pend = kind === 'pending';
+  v.innerHTML = `<div class="page-h"><h2>${pend ? '待审核' : '已审核'}</h2><span style="color:var(--muted)">${pend ? '状态为「待处理」的资料' : '状态为「已完成」或「已退回」的资料'}</span><div class="sp"></div>${pend ? '' : `<button class="btn" onclick="openExport()">⇩ 导出操作记录 Excel</button>`}</div>
+  <div class="card">${filterBar(kind, filt[kind])}</div>
+  <div class="card"><div id="tblBox"></div></div>`;
+  renderTable(kind);
+}
+/* F15 导出：遵循当前筛选与排序；可选操作时间范围；条数不受限（原型用 CSV 模拟，Excel 可直接打开） */
+function openExport() {
+  const rows = filterRows('reviewed');
+  openModal(`<div class="mh">导出操作记录 Excel<button class="x" onclick="closeModal()">×</button></div>
+  <div class="mb"><div class="alert blue" style="font-size:13px">导出范围遵循当前筛选与排序，当前共 <b>${rows.length}</b> 条申请；导出条数不受限。</div>
+    <div style="margin-bottom:6px">操作时间范围（选填，留空导出全部）</div>
+    <div style="display:flex;align-items:center;gap:8px"><input type="date" class="input date" id="xFrom"><span>至</span><input type="date" class="input date" id="xTo"></div>
+    <div class="errmsg" id="xErr"></div></div>
+  <div class="mf"><button class="btn" onclick="closeModal()">取消</button><button class="btn primary" onclick="doExport()">确认导出</button></div>`);
+}
+function doExport() {
+  const from = $('#xFrom').value, to = $('#xTo').value;
+  if (from && to && from > to) { $('#xErr').textContent = '开始时间不能晚于结束时间'; return; }
+  const rows = filterRows('reviewed');
+  if (!rows.length) { closeModal(); return toast('当前筛选结果为空，无可导出记录', true); }
+  const inR = t => (!from || t.slice(0, 10) >= from) && (!to || t.slice(0, 10) <= to);
+  const head = ['申请编号', '账户号码', '操作人', '操作时间', '动作', '版本号', '备注/原因'];
+  const lines = [head];
+  let n = 0;
+  rows.forEach(r => r.logs.forEach(l => { if (inR(l.time)) { lines.push([r.id, r.account, l.op, l.time, l.action, 'V' + l.v, l.note]); n++; } }));
+  if (!n) { $('#xErr').textContent = '所选时间范围内无操作记录'; return; }
+  const csv = '\ufeff' + lines.map(a => a.map(x => `"${String(x).replace(/"/g, '""')}"`).join(',')).join('\r\n');
+  saveBlob(new Blob([csv], { type: 'text/csv;charset=utf-8' }), `资料收集箱_操作记录_${now().slice(0, 10).replace(/-/g, '')}.csv`);
+  const range = from || to ? `，操作时间 ${from || '不限'} ~ ${to || '不限'}` : '';
+  rows.forEach(r => log(r, '导出', `批量导出 Excel（共 ${rows.length} 条申请，${n} 条操作记录${range}）`));
+  closeModal(); toast(`已导出 ${rows.length} 条申请、${n} 条操作记录`);
+  render();
+}
+/* F15 导出：PDF（原型用打印窗口模拟，可另存为 PDF） */
+function exportPdf(id) {
+  const r = find(id);
+  log(r, '导出', '导出操作记录 PDF');
+  const rows = r.logs.map(l => `<tr><td>${l.time}</td><td>${esc(l.op)}</td><td>${l.action}</td><td>V${l.v}</td><td>${esc(l.note) || '—'}</td></tr>`).join('');
+  const w = window.open('', '_blank');
+  if (!w) return toast('浏览器拦截了弹出窗口，请允许后重试', true);
+  w.document.write(`<html><head><meta charset="utf-8"><title>${r.id}_操作记录</title><style>body{font-family:"Microsoft YaHei";padding:24px;font-size:13px}table{width:100%;border-collapse:collapse;margin-top:12px}td,th{border:1px solid #ccc;padding:6px 8px;text-align:left}th{background:#f5f5f5}.m{color:#666}</style></head><body>
+    <h2>资料收集箱 · 操作记录</h2>
+    <div class="m">申请编号：${r.id}　账户号码：${esc(r.account)}　提交人：${esc(r.submitter)}　当前状态：${r.status}　归档状态：${r.status === S.R ? '—' : r.archive.status}</div>
+    <table><thead><tr><th>操作时间</th><th>操作人</th><th>动作</th><th>版本</th><th>备注/原因</th></tr></thead><tbody>${rows}</tbody></table>
+    <p class="m">电子凭证说明：以上记录以系统登录账号及操作时间戳为凭，替代线下手写签名。导出人：${esc(me())}　导出时间：${now()}</p>
+    <script>window.print()<\/script></body></html>`);
+  w.document.close();
+  render();
+}
+function saveBlob(b, name) { const a = document.createElement('a'); a.href = URL.createObjectURL(b); a.download = name; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 1000); }
+
+/* ========== F07 下载 ========== */
+function packDl(id, v) {
+  const r = find(id), ver = r.versions[(v || r.versions.length) - 1];
+  log(r, '打包下载', `V${ver.v} 共 ${ver.files.length} 个附件`, ver.v);
+  toast(`已开始下载 ${r.id}_V${ver.v}.zip（${ver.files.length} 个附件）`);
+  render();
+}
+function dl(id, v, i) {
+  const r = find(id), f = r.versions[v - 1].files[i];
+  log(r, '下载', f.name, v);
+  toast('已开始下载 ' + f.name);
+  render();
+}
+
+/* ========== 详情（F07 F08 F09 F10） ========== */
+function renderDetail(v) {
+  const r = find(route.id);
+  if (!r) { v.innerHTML = `<div class="card noauth">申请不存在</div>`; return; }
+  if (role === 'AE' && r.submitter !== me()) { v.innerHTML = `<div class="card noauth">无权查看：AE 仅可查看本人提交的资料。</div>`; return; }
+  const c = cur(r), sel = r.versions[(detailVer || c.v) - 1];
+  const s3 = r.status === S.D ? 'done' : r.status === S.R ? 'ret' : '';
+  const isDT = role === 'DT';
+  v.innerHTML = `
+  <div class="page-h"><h2>资料详情</h2><span class="mono" style="color:var(--sub)">${r.id}</span>${stTag(r.status)}<div class="sp"></div>
+    ${!isDT && r.status === S.R ? `<button class="btn primary" onclick="go('resubmit','${r.id}','mine')">修改重提</button>` : ''}
+    <button class="btn" onclick="exportPdf('${r.id}')">⇩ 导出操作记录 PDF</button>
+    <button class="btn" onclick="go('${route.from || (isDT ? 'pending' : 'mine')}')">返回列表</button></div>
+  ${r.status === S.R ? `<div class="alert red"><b>退回原因：</b><span>${esc(c.returnReason)}</span><span style="margin-left:auto;color:var(--muted);white-space:nowrap">${esc(r.handler)} · ${r.handleTime}</span></div>` : ''}
+  <div class="card"><h3>状态追踪</h3>
+    <div class="steps">
+      <div class="step ok"><div class="dot">1</div><div class="t">${c.v > 1 ? '重新提交' : '已提交'}</div><div class="s">${esc(r.submitter)} · V${c.v}<br>${c.time}</div></div>
+      <div class="step ${r.status === S.P ? 'cur' : 'ok'}"><div class="dot">2</div><div class="t">Data Team 处理</div><div class="s">${r.status === S.P ? '待处理' : esc(r.handler)}</div></div>
+      <div class="step ${s3}"><div class="dot">${r.status === S.D ? '✓' : r.status === S.R ? '!' : '3'}</div><div class="t">${r.status === S.P ? '处理结果' : r.status}</div><div class="s">${r.handleTime || '—'}</div></div>
+    </div>
+    <div class="grid">
+      <div class="kv"><span>申请编号</span><b class="mono">${r.id}</b></div>
+      <div class="kv"><span>账户号码</span><b class="mono">${esc(r.account)}</b></div>
+      <div class="kv"><span>当前版本</span><b>V${c.v}</b></div>
+      <div class="kv"><span>提交人</span><b>${esc(r.submitter)}</b></div>
+      <div class="kv"><span>首次提交</span><b>${r.versions[0].time}</b></div>
+      <div class="kv"><span>最近提交</span><b>${c.time}</b></div>
+      ${r.status === S.D ? `<div class="kv full"><span>处理备注</span><b>${esc(r.handleNote) || '—'}</b></div>` : ''}
+      <div class="kv full"><span>经办信息</span><b style="font-weight:400">提交人 ${esc(r.submitter)}　·　当前处理人 ${esc(r.handler) || '未分配'}　·　处理时间 ${r.handleTime || '—'}<br><span style="color:var(--muted);font-size:12px">电子凭证：操作记录以系统登录账号及操作时间戳为凭，替代线下手写签名。</span></b></div>
+      ${r.status === S.R ? '' : `<div class="kv full"><span>归档信息</span><b style="font-weight:400">状态 <span class="st ${r.archive.status === ARCH.Y ? 'g' : 'n'}">${r.archive.status}</span>${r.archive.status === ARCH.Y ? `　·　影像类型 ${r.archive.types.join('、')}　·　归档人 ${esc(r.archive.by)}　·　归档时间 ${r.archive.time}` : ''}</b></div>`}
+    </div>
+  </div>
+  <div class="two">
+    <div>
+      <div class="card"><h3>资料内容</h3>
+        <div class="vtabs"><span style="color:var(--muted)">版本历史</span>${r.versions.map(x => `<a class="${x.v === sel.v ? 'on' : ''}" onclick="detailVer=${x.v};render()">V${x.v}${x.v === c.v ? '（当前）' : ''}</a>`).join('')}${sel.v !== c.v ? '<span class="ro">历史版本只读</span>' : ''}</div>
+        ${sel.returnReason && sel.v !== c.v ? `<div class="alert red" style="font-size:13px"><b>该版本退回原因：</b><span>${esc(sel.returnReason)}</span></div>` : ''}
+        <div class="grid" style="grid-template-columns:1fr;margin-bottom:16px">
+          <div class="kv"><span>资料类型</span><b>${esc(sel.type)}</b></div>
+          <div class="kv"><span>说　　明</span><b>${esc(sel.desc) || '—'}</b></div>
+          <div class="kv"><span>提交时间</span><b>${sel.time}</b></div>
+        </div>
+        <div class="page-h" style="margin-bottom:8px"><b>附件（${sel.files.length}）</b><div class="sp"></div><button class="btn sm" onclick="packDl('${r.id}',${sel.v})">⇩ 全部打包下载</button></div>
+        ${sel.files.map((f, i) => `<div class="frow"><span class="ext">${extOf(f.name)}</span><span class="fn">${esc(f.name)}</span><span class="fs">${fmtSize(f.size)}</span><button class="link" onclick="dl('${r.id}',${sel.v},${i})">下载</button></div>`).join('')}
+      </div>
+      ${isDT ? `<div class="card"><h3>处理操作</h3>${r.status === S.P
+        ? `<div class="ops"><button class="btn success" onclick="openArchive('${r.id}')">✓ 标记完成并归档</button><button class="btn danger" onclick="openReturn('${r.id}')">↩ 退回</button><span class="note">完成后为终态，不可再操作</span></div>`
+        : r.status === S.D && r.archive.status === ARCH.N
+          ? `<div class="alert red" style="font-size:13px">该资料已完成但归档失败（未归档），请补归档。</div><div class="ops"><button class="btn success" onclick="openReArch('${r.id}')">补归档</button></div>`
+          : `<div class="ops"><span class="note">该资料已${r.status === S.D ? '完成并归档，为终态，不可再操作' : '退回，等待 AE 修改重提'}。</span></div>`}</div>` : ''}
+    </div>
+    <div class="card"><h3>操作记录</h3>
+      <ul class="tl">${r.logs.slice().reverse().map(l => `<li class="a-${l.action}"><div class="h"><b>${l.action}</b>${l.v ? `<span class="vtag">V${l.v}</span>` : ''}<span>${esc(l.op)}</span></div><div class="tm">${l.time}</div>${l.note ? `<div class="nt">${l.action === '退回' ? '退回原因：' : l.action === '标记完成' ? '处理备注：' : ''}${esc(l.note)}</div>` : ''}</li>`).join('')}</ul>
+      <div style="margin-top:12px;font-size:12px;color:var(--muted)">以上记录以系统登录账号及操作时间戳为凭，不可修改删除。</div>
+    </div>
+  </div>`;
+}
+
+/* ========== 弹窗 F08 ========== */
+function openModal(html) { $('#modal').innerHTML = html; $('#mask').classList.add('show'); }
+function closeModal() { $('#mask').classList.remove('show'); }
+function openReturn(id) {
+  openModal(`<div class="mh">退回资料<button class="x" onclick="closeModal()">×</button></div>
+  <div class="mb"><div style="margin-bottom:10px;color:var(--sub)">申请编号 <span class="mono">${id}</span>，退回后 AE 可修改并重新提交。</div>
+    <div style="margin-bottom:6px"><span style="color:var(--ret)">*</span> 退回原因</div>
+    <textarea class="textarea" id="mReason" maxlength="200" placeholder="请说明需要 AE 补充或修改的内容"></textarea>
+    <div class="hint"><span>必填，将展示给 AE</span><span id="mCnt">0/200</span></div></div>
+  <div class="mf"><button class="btn" onclick="closeModal()">取消</button><button class="btn primary" id="mOk" disabled onclick="doReturn('${id}')">确认退回</button></div>`);
+  const t = $('#mReason');
+  t.oninput = () => { $('#mCnt').textContent = t.value.length + '/200'; $('#mOk').disabled = !t.value.trim(); };
+  t.focus();
+}
+/* F13/F14 归档弹窗：re=false 标记完成并归档；re=true 补归档 */
+let msel = [], mselExpand = false, mselVis = [];
+const MAX_TAGS = 2;
+function mselSync() {
+  const tags = $('#mTypeTags');
+  if (tags) {
+    if (!msel.length) tags.innerHTML = '<span class="msel-ph">请选择影像类型（可多选）</span>';
+    else {
+      const show = (!mselExpand && msel.length > MAX_TAGS) ? msel.slice(0, MAX_TAGS) : msel;
+      const more = (!mselExpand && msel.length > MAX_TAGS) ? `<span class="msel-more" title="展开全部已选" onclick="mselMore(event)">+${msel.length - MAX_TAGS}</span>` : '';
+      tags.innerHTML = show.map(t => `<span class="msel-tag">${esc(t)}<i onclick="mselRemove('${t}',event)">×</i></span>`).join('') + more;
+    }
+  }
+  const ok = $('#mOk'); if (ok) ok.disabled = !msel.length;
+}
+function mselMore(e) { e.stopPropagation(); mselExpand = true; mselSync(); }
+function toggleMsel(e) { e.stopPropagation(); const p = $('#mTypePop'); if (p) p.classList.toggle('show'); }
+function mselChange(t, on) { if (on) { if (!msel.includes(t)) msel.push(t); } else msel = msel.filter(x => x !== t); mselSync(); }
+function mselRemove(t, e) {
+  e.stopPropagation();
+  msel = msel.filter(x => x !== t);
+  const cb = document.getElementById('mt' + IMG_TYPES.indexOf(t)); if (cb) cb.checked = false;
+  mselSync();
+}
+/* 下拉内检索：按关键字过滤选项，不改变已选 */
+function mselFilter(kw) {
+  const k = norm(kw);
+  mselVis = IMG_TYPES.filter(t => !k || norm(t).includes(k));
+  const pop = $('#mTypePop');
+  if (pop) pop.querySelectorAll('label').forEach(l => { l.style.display = (!k || norm(l.dataset.t || '').includes(k)) ? '' : 'none'; });
+  const none = $('#mselNone'); if (none) none.style.display = mselVis.length ? 'none' : 'block';
+}
+/* 全选：作用于当前筛选结果；清空：清空全部已选 */
+function mselAll(e) {
+  e.stopPropagation();
+  (mselVis.length ? mselVis : IMG_TYPES).forEach(t => { if (!msel.includes(t)) msel.push(t); });
+  IMG_TYPES.forEach((t, i) => { const cb = document.getElementById('mt' + i); if (cb && msel.includes(t)) cb.checked = true; });
+  mselSync();
+}
+function mselClear(e) {
+  e.stopPropagation();
+  msel = [];
+  IMG_TYPES.forEach((t, i) => { const cb = document.getElementById('mt' + i); if (cb) cb.checked = false; });
+  mselSync();
+}
+function openArchive(id, re) {
+  const r = find(id), c = cur(r);
+  msel = []; mselExpand = false; mselVis = IMG_TYPES.slice();
+  const typeBox = ARCH_DEMO.typeFail
+    ? `<div class="alert red" style="font-size:13px">影像类型获取失败，请重试。<button class="link" onclick="ARCH_DEMO.typeFail=false;openArchive('${id}',${!!re})">重试</button></div>`
+    : `<div class="msel"><div class="msel-ctl" onclick="toggleMsel(event)"><div class="msel-tags" id="mTypeTags"><span class="msel-ph">请选择影像类型（可多选）</span></div><span class="msel-ar">▾</span></div>
+      <div class="msel-pop" id="mTypePop"><div class="msel-hd"><input class="msel-search" id="mselSearch" placeholder="搜索影像类型" oninput="mselFilter(this.value)" onkeydown="event.stopPropagation()" onclick="event.stopPropagation()"><span class="msel-acts"><a onclick="mselAll(event)">全选</a><a onclick="mselClear(event)">清空</a></span></div>
+        ${IMG_TYPES.map((t, i) => `<label data-t="${t}"><input type="checkbox" id="mt${i}" value="${t}" onchange="mselChange('${t}',this.checked)">${t}</label>`).join('')}
+        <div class="msel-none" id="mselNone" style="display:none">无匹配的影像类型</div></div></div>`;
+  openModal(`<div class="mh">${re ? '补归档' : '标记完成并归档'}<button class="x" onclick="closeModal()">×</button></div>
+  <div class="mb"><div class="alert blue" style="font-size:13px">${re ? '' : '确认后状态为「已完成」，为终态不可撤销；'}将当前版本 V${c.v} 全部 ${c.files.length} 个附件归档至 ODS 影像中心，不回写账户主数据。</div>
+    <div style="margin-bottom:6px"><span style="color:var(--ret)">*</span> 影像类型（多选，至少 1 项，本单全部附件归入所选类型）</div>
+    ${typeBox}
+    ${re ? '' : `<div style="margin:14px 0 6px">处理备注</div>
+    <textarea class="textarea" id="mNote" maxlength="200" placeholder="选填"></textarea>
+    <div class="hint"><span>选填</span><span id="mCnt">0/200</span></div>`}
+    <div style="margin-top:12px;font-size:12px;color:var(--muted)">演示开关：<label><input type="checkbox" ${ARCH_DEMO.typeFail ? 'checked' : ''} onchange="ARCH_DEMO.typeFail=this.checked;openArchive('${id}',${!!re})"> 模拟影像类型接口不可用</label>　<label><input type="checkbox" ${ARCH_DEMO.archFail ? 'checked' : ''} onchange="ARCH_DEMO.archFail=this.checked"> 模拟归档接口失败</label></div></div>
+  <div class="mf"><button class="btn" onclick="closeModal()">取消</button><button class="btn success" id="mOk" disabled onclick="doArchive('${id}',${!!re})">${re ? '确认归档' : '确认完成'}</button></div>`);
+  const t = $('#mNote'); if (t) t.oninput = () => $('#mCnt').textContent = t.value.length + '/200';
+}
+function openReArch(id) { openArchive(id, true); }
+function doArchive(id, re) {
+  const r = find(id);
+  const types = msel.slice();
+  if (!types.length) return toast('请至少选择 1 个影像类型', true);
+  if (re) {
+    if (r.status !== S.D || r.archive.status === ARCH.Y) { closeModal(); toast('该资料无需补归档', true); return render(); }
+  } else {
+    if (!guard(r)) return;
+    const note = $('#mNote').value.trim();
+    Object.assign(r, { status: S.D, handler: me(), handleTime: now(), handleNote: note });
+    log(r, '标记完成', note);
+  }
+  const c = cur(r);
+  if (ARCH_DEMO.archFail) {
+    r.archive = { status: ARCH.N, types: [], by: '', time: '' };
+    log(r, re ? '补归档失败' : '归档失败', `影像类型：${types.join('、')}；失败原因：影像中心归档接口超时`);
+    closeModal(); toast(re ? '补归档失败，请稍后重试' : '已标记完成，但归档失败，可在已审核页补归档', true);
+  } else {
+    r.archive = { status: ARCH.Y, types, by: me(), time: now() };
+    log(r, re ? '补归档' : '归档', `影像类型：${types.join('、')}；V${c.v} 共 ${c.files.length} 个附件已归档至影像中心`);
+    closeModal(); toast(re ? '补归档成功' : '已标记完成并归档');
+  }
+  render();
+}
+function guard(r) { if (r.status !== S.P) { closeModal(); toast('该资料已被处理，请刷新查看', true); render(); return false; } return true; }
+function doReturn(id) {
+  const r = find(id), reason = $('#mReason').value.trim();
+  if (!reason || !guard(r)) return;
+  Object.assign(r, { status: S.R, handler: me(), handleTime: now(), handleNote: reason });
+  cur(r).returnReason = reason;
+  log(r, '退回', reason);
+  closeModal(); toast('已退回，AE 将在「我的提交」看到退回提醒'); render();
+}
+
+/* ========== 初始化 ========== */
+$('#roleSel').onchange = e => { role = e.target.value; route = { page: role === 'AE' ? 'new' : 'pending', id: null, from: null }; hdr = { kind: '', key: '' }; syncUrl(); render(); toast('已切换为 ' + (role === 'AE' ? 'AE（张伟）' : 'Data Team（李娜）')); };
+$('#collapseBtn').onclick = () => { const s = $('#side'); s.classList.toggle('collapsed'); $('#collapseBtn').textContent = s.classList.contains('collapsed') ? '»' : '«'; };
+$('#mask').onclick = e => { if (e.target.id === 'mask') closeModal(); };
+document.addEventListener('click', e => {
+  if (!e.target.closest('.colset')) document.querySelectorAll('.colpanel.show').forEach(x => x.classList.remove('show'));
+  if (!e.target.closest('.msel')) document.querySelectorAll('.msel-pop.show').forEach(x => x.classList.remove('show'));
+});
+loadUrl();
+render();
+</script>
+</body>
+</html>
