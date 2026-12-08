@@ -107,6 +107,7 @@ th.hs{background:#f0f5ff}
 .colpanel .ct a{margin-left:auto;color:var(--primary);text-decoration:none;font-size:12px;cursor:pointer}
 .colpanel label{display:flex;align-items:center;gap:8px;padding:4px 0;cursor:pointer;font-size:13px;color:var(--text);white-space:nowrap}
 .colpanel input{cursor:pointer}
+.colpanel .ct2{margin-top:8px;padding-top:8px;border-top:1px dashed var(--border);font-size:11px;color:var(--muted);line-height:1.5;max-width:180px;white-space:normal}
 .msel{position:relative}
 .msel-ctl{min-height:32px;border:1px solid var(--border);border-radius:var(--r);background:#fff;padding:3px 26px 3px 8px;display:flex;align-items:center;flex-wrap:wrap;gap:4px;cursor:pointer;position:relative}
 .msel-ctl:hover{border-color:var(--primary)}
@@ -138,6 +139,7 @@ td.wrap{white-space:normal;max-width:220px}
 .st{display:inline-flex;align-items:center;gap:5px;padding:0 8px;line-height:22px;border-radius:3px;font-size:12px}
 .st::before{content:"";width:6px;height:6px;border-radius:50%;background:currentColor}
 .st.p{color:var(--pend);background:var(--pend-bg)}
+.st.v{color:#722ed1;background:#f9f0ff}
 .st.d{color:var(--done);background:var(--done-bg)}
 .st.r{color:var(--ret);background:var(--ret-bg)}
 .st.g{color:var(--done);background:var(--done-bg)}
@@ -213,7 +215,8 @@ td.wrap{white-space:normal;max-width:220px}
         <span>当前角色</span>
         <select id="roleSel">
           <option value="AE">AE（张伟）</option>
-          <option value="DT">Data Team（李娜）</option>
+          <option value="MK">Maker 初审（李娜）</option>
+          <option value="CK">Checker 复核（赵敏）</option>
         </select>
         <div class="avatar" id="avatar">张</div>
       </div>
@@ -237,18 +240,21 @@ td.wrap{white-space:normal;max-width:220px}
 
 <script>
 /* ========== 常量 ========== */
-const USERS = { AE: '张伟', DT: '李娜' };
+const USERS = { AE: '张伟', MK: '李娜', CK: '赵敏' };
+const ROLE_LABEL = { AE: 'AE（张伟）', MK: 'Maker 初审（李娜）', CK: 'Checker 复核（赵敏）' };
 const ALLOW_EXT = ['pdf', 'jpg', 'png', 'xlsx', 'docx', 'msg'];
 const MAX_SIZE = 20 * 1024 * 1024, MAX_FILES = 10;
-const S = { P: '待处理', D: '已完成', R: '已退回' };
+const S = { P: '待处理', V: '待复核', D: '已完成', R: '已退回' };
 const ARCH = { Y: '已归档', N: '未归档' };
 /* 影像类型：来自 ODS 影像中心接口（prototype 用 mock） */
 const IMG_TYPES = ['开户资料', '身份证明文件', '银行账户资料', '税务文件', '授权文件', '佣金协议', '地址证明', '其他'];
+/* F01 账户档案（mock）：用于校验账户是否存在；正式环境取账户主数据 */
+const ACCOUNTS = ['60018823', '60017456', '60015502', '60013318', '60012095', '60016677', '60018001', '60019230', '60020118', '60014409', '60021555', '60011876', '60010001', '60010002'];
 const ARCH_DEMO = { typeFail: false, archFail: false };
 
 /* ========== Mock 数据 ========== */
 function seed(id, account, submitter, vers, res) {
-  const r = { id, account, submitter, versions: [], logs: [], status: S.P, handler: '', handleTime: '', handleNote: '', archive: { status: ARCH.N, types: [], by: '', time: '' } };
+  const r = { id, account, submitter, versions: [], logs: [], status: S.P, maker: '', makerTime: '', makerNote: '', checker: '', handler: '', handleTime: '', handleNote: '', archive: { status: ARCH.N, types: [], by: '', time: '' } };
   vers.forEach((v, i) => {
     r.versions.push({ v: i + 1, type: v.type, desc: v.desc || '', files: v.files.map(f => ({ name: f[0], size: f[1] })), time: v.time, returnReason: v.ret ? v.ret.reason : '' });
     r.logs.push({ op: submitter, time: v.time, action: i ? '重提' : '提交', v: i + 1, note: i ? '按退回意见修改后重新提交' : '' });
@@ -256,7 +262,8 @@ function seed(id, account, submitter, vers, res) {
   });
   if (res) {
     r.status = res.s; r.handler = res.by; r.handleTime = res.time; r.handleNote = res.note || '';
-    r.logs.push({ op: res.by, time: res.time, action: res.s === S.D ? '标记完成' : '退回', v: r.versions.length, note: res.note || '' });
+    if (res.s === S.D) r.checker = res.by;
+    r.logs.push({ op: res.by, time: res.time, action: res.s === S.D ? '复核通过' : '退回', v: r.versions.length, note: res.note || '' });
     if (res.s === S.R) r.versions[r.versions.length - 1].returnReason = res.note;
     if (res.s === S.D) {
       r.archive = res.arch || { status: ARCH.Y, types: ['税务文件'], by: res.by, time: res.time };
@@ -293,7 +300,18 @@ DB.forEach(r => {
   r.handleTime = tmin(r.handleTime);
   r.archive.time = tmin(r.archive.time);
   r.logs.forEach(l => { l.time = tmin(l.time); });
+  if (r.makerTime) r.makerTime = tmin(r.makerTime);
 });
+
+/* 待复核样例：Maker 已初审通过，等待 Checker 复核（含一条由「赵敏」初审、用于演示 Maker≠Checker 拦截） */
+(function () {
+  const a = DB.find(r => r.id === 'ZL202612020001');
+  a.status = S.V; a.maker = '李娜'; a.makerTime = '2026-12-02 10:05'; a.makerNote = '资料齐全，签名与日期已核对';
+  a.logs.push({ op: '李娜', time: a.makerTime, action: '提交复核', v: 1, note: a.makerNote });
+  const b = DB.find(r => r.id === 'ZL202612010002');
+  b.status = S.V; b.maker = '赵敏'; b.makerTime = '2026-12-01 17:12'; b.makerNote = '';
+  b.logs.push({ op: '赵敏', time: b.makerTime, action: '提交复核', v: 1, note: '' });
+})();
 
 /* ========== 状态 ========== */
 let role = 'AE';
@@ -301,8 +319,8 @@ let route = { page: 'new', id: null, from: null };
 let mineTab = 'all';
 let detailVer = null;
 let form = null;
-const filt = { mine: {}, pending: {}, reviewed: {} };
-const sort = { mine: { key: '', dir: '' }, pending: { key: '', dir: '' }, reviewed: { key: '', dir: '' } };
+const filt = { mine: {}, pending: {}, review: {}, reviewed: {} };
+const sort = { mine: { key: '', dir: '' }, pending: { key: '', dir: '' }, review: { key: '', dir: '' }, reviewed: { key: '', dir: '' } };
 let lastRows = [];
 const dbT = {};
 let hdr = { kind: '', key: '' };
@@ -318,7 +336,7 @@ const extOf = n => (n.split('.').pop() || '').toLowerCase();
 const cur = r => r.versions[r.versions.length - 1];
 const me = () => USERS[role];
 const find = id => DB.find(r => r.id === id);
-function stTag(s) { return `<span class="st ${s === S.P ? 'p' : s === S.D ? 'd' : 'r'}">${s}</span>`; }
+function stTag(s) { return `<span class="st ${s === S.P ? 'p' : s === S.V ? 'v' : s === S.D ? 'd' : 'r'}">${s}</span>`; }
 function newId() {
   const d = now().slice(0, 10).replace(/-/g, '');
   const n = DB.filter(r => r.id.startsWith('ZL' + d)).length + 1;
@@ -334,13 +352,14 @@ const byTimeDesc = (a, b) => cur(b).time.localeCompare(cur(a).time);
 const COLS = {
   mine: [['id', '申请编号'], ['acct', '账户号码'], ['type', '资料类型'], ['time', '提交时间'], ['status', '状态']],
   pending: [['id', '申请编号'], ['acct', '账户号码'], ['type', '资料类型'], ['sub', '提交人'], ['time', '提交时间'], ['files', '附件数']],
-  reviewed: [['id', '申请编号'], ['acct', '账户号码'], ['type', '资料类型'], ['sub', '提交人'], ['time', '提交时间'], ['files', '附件数'], ['handler', '处理人'], ['htime', '处理时间'], ['status', '结果'], ['arch', '归档状态']]
+  review: [['id', '申请编号'], ['acct', '账户号码'], ['type', '资料类型'], ['sub', '提交人'], ['time', '提交时间'], ['files', '附件数'], ['maker', '初审人'], ['mtime', '初审时间']],
+  reviewed: [['id', '申请编号'], ['acct', '账户号码'], ['type', '资料类型'], ['sub', '提交人'], ['time', '提交时间'], ['files', '附件数'], ['handler', '复核人'], ['htime', '复核时间'], ['status', '结果'], ['arch', '归档状态']]
 };
 /* 模糊搜索字段（逐字段）：申请编号按编号唯一定位，不提供模糊搜索；附件数/状态/结果/归档状态/时间同理不提供 */
-const F_FIELDS = { mine: ['acct', 'type'], pending: ['acct', 'type', 'sub'], reviewed: ['acct', 'type', 'sub', 'handler'] };
-const F_LABEL = { id: '申请编号', acct: '账户号码', type: '资料类型', sub: '提交人', handler: '处理人' };
-/* 业务序：状态 待处理→已完成→已退回；归档状态 未归档→已归档 */
-const STATUS_ORDER = { [S.P]: 1, [S.D]: 2, [S.R]: 3 };
+const F_FIELDS = { mine: ['acct', 'type'], pending: ['acct', 'type', 'sub'], review: ['acct', 'type', 'sub', 'maker'], reviewed: ['acct', 'type', 'sub', 'handler'] };
+const F_LABEL = { id: '申请编号', acct: '账户号码', type: '资料类型', sub: '提交人', handler: '处理人', maker: '初审人' };
+/* 业务序：状态 待处理→待复核→已完成→已退回；归档状态 未归档→已归档 */
+const STATUS_ORDER = { [S.P]: 1, [S.V]: 2, [S.D]: 3, [S.R]: 4 };
 const ARCH_ORDER = { [ARCH.N]: 1, [ARCH.Y]: 2 };
 /* 模糊匹配：去首尾空格、忽略大小写、字面量包含（% _ * 不作通配） */
 const norm = s => String(s ?? '').trim().toLowerCase();
@@ -356,6 +375,8 @@ function sortVal(r, k) {
     case 'files': return { t: 'n', v: c.files.length };
     case 'handler': return { t: 's', v: r.handler, e: !r.handler };
     case 'htime': return { t: 's', v: r.handleTime, e: !r.handleTime };
+    case 'maker': return { t: 's', v: r.maker, e: !r.maker };
+    case 'mtime': return { t: 's', v: r.makerTime, e: !r.makerTime };
     case 'status': return { t: 'n', v: STATUS_ORDER[r.status] || 9 };
     case 'arch': return r.status === S.R ? { t: 'n', v: 9, e: true } : { t: 'n', v: ARCH_ORDER[r.archive.status] || 9 };
   }
@@ -377,12 +398,17 @@ function orderRows(kind, rows) {
 }
 function filterRows(kind) {
   const f = filt[kind];
-  let rows = DB.filter(r => kind === 'mine' ? r.submitter === me() : kind === 'pending' ? r.status === S.P : r.status !== S.P);
+  let rows = DB.filter(r =>
+    kind === 'mine' ? r.submitter === me()
+      : kind === 'pending' ? r.status === S.P
+        : kind === 'review' ? r.status === S.V
+          : (r.status === S.D || r.status === S.R));
   if (kind === 'mine' && mineTab !== 'all') rows = rows.filter(r => r.status === mineTab);
   if (f.acct) rows = rows.filter(r => hit(r.account, f.acct));
   if (f.type) rows = rows.filter(r => hit(cur(r).type, f.type));
   if (f.sub) rows = rows.filter(r => hit(r.submitter, f.sub));
   if (f.handler) rows = rows.filter(r => hit(r.handler, f.handler));
+  if (f.maker) rows = rows.filter(r => hit(r.maker, f.maker));
   if (f.from) rows = rows.filter(r => cur(r).time.slice(0, 10) >= f.from);
   if (f.to) rows = rows.filter(r => cur(r).time.slice(0, 10) <= f.to);
   if (f.st) rows = rows.filter(r => r.status === f.st);
@@ -406,13 +432,20 @@ function th(kind, key, label) {
   return `<th class="sortable${on ? ' ' + s.dir : ''}" onclick="toggleSort('${kind}','${key}')" title="点击排序：升序 → 降序 → 取消">${label}${ar}${mg}</th>`;
 }
 /* ========== F18 列显示设置 ========== */
+/* 优先级：个人本地配置 > 角色默认配置 > 全部列；租户级默认由后台下发 */
+const ROLE_DEFAULT_COLS = {
+  mine: ['id', 'acct', 'type', 'time', 'status'],
+  pending: ['id', 'acct', 'type', 'sub', 'time', 'files'],
+  review: ['id', 'acct', 'type', 'sub', 'time', 'files', 'maker', 'mtime'],
+  reviewed: ['id', 'acct', 'type', 'sub', 'time', 'htime', 'status', 'arch']
+};
 const COL_KEY = 'zlsjx.cols.';
 const visCols = {};
-['mine', 'pending', 'reviewed'].forEach(k => {
+['mine', 'pending', 'review', 'reviewed'].forEach(k => {
   let saved = null;
   try { saved = JSON.parse(localStorage.getItem(COL_KEY + k) || 'null'); } catch (e) { saved = null; }
   const valid = Array.isArray(saved) ? COLS[k].map(c => c[0]).filter(x => saved.includes(x)) : [];
-  visCols[k] = valid.length ? valid : COLS[k].map(c => c[0]);
+  visCols[k] = valid.length ? valid : ROLE_DEFAULT_COLS[k].filter(x => COLS[k].some(c => c[0] === x));
 });
 const shownCols = kind => COLS[kind].filter(c => visCols[kind].includes(c[0]));
 function saveCols(kind) { try { localStorage.setItem(COL_KEY + kind, JSON.stringify(visCols[kind])); } catch (e) { } }
@@ -436,15 +469,16 @@ function toggleCol(kind, key, on, el) {
 }
 function resetCols(kind, e) {
   e.stopPropagation();
-  visCols[kind] = COLS[kind].map(c => c[0]);
-  saveCols(kind);
+  try { localStorage.removeItem(COL_KEY + kind); } catch (err) { }
+  visCols[kind] = ROLE_DEFAULT_COLS[kind].slice();
   renderTable(kind);
-  document.querySelectorAll('.colpanel input[type=checkbox]').forEach(x => { x.checked = true; });
+  COLS[kind].forEach(([k], i) => { const cb = document.getElementById('cc' + i); if (cb) cb.checked = visCols[kind].includes(k); });
 }
 function colSetting(kind) {
   return `<div class="colset"><button class="btn" title="列显示设置" onclick="toggleColPanel('${kind}',event)">⚙</button>
-    <div class="colpanel" id="colPanel"><div class="ct">显示列<a href="javascript:;" onclick="resetCols('${kind}',event)">恢复默认</a></div>
-    ${COLS[kind].map(([k, t]) => `<label><input type="checkbox" ${visCols[kind].includes(k) ? 'checked' : ''} onchange="toggleCol('${kind}','${k}',this.checked,this)">${t}</label>`).join('')}
+    <div class="colpanel" id="colPanel"><div class="ct">显示列<a href="javascript:;" onclick="resetCols('${kind}',event)">恢复角色默认</a></div>
+    ${COLS[kind].map(([k, t], i) => `<label><input type="checkbox" id="cc${i}" ${visCols[kind].includes(k) ? 'checked' : ''} onchange="toggleCol('${kind}','${k}',this.checked,this)">${t}</label>`).join('')}
+    <div class="ct2">默认列由角色统一配置，个人调整仅本机生效</div>
     </div></div>`;
 }
 function filterBar(kind, f) {
@@ -466,6 +500,8 @@ function cellHtml(kind, r, k) {
     case 'files': return `<td>${c.files.length}</td>`;
     case 'handler': return `<td>${esc(r.handler)}</td>`;
     case 'htime': return `<td>${r.handleTime}</td>`;
+    case 'maker': return `<td>${esc(r.maker)}</td>`;
+    case 'mtime': return `<td>${r.makerTime}</td>`;
     case 'status': return `<td>${stTag(r.status)}</td>`;
     case 'arch': return `<td>${r.status === S.R ? '—' : `<span class="st ${r.archive.status === ARCH.Y ? 'g' : 'n'}">${r.archive.status}</span>`}</td>`;
   }
@@ -491,7 +527,7 @@ function renderBody(kind) {
   const rows = bad ? [] : filterRows(kind);
   lastRows = rows;
   const s = sort[kind], all = COLS[kind];
-  const sortTxt = s.key ? `按${(all.find(c => c[0] === s.key) || [0, s.key])[1]}${s.dir === 'asc' ? '升序' : '降序'}` : `默认按${kind === 'reviewed' ? '处理' : '提交'}时间倒序`;
+  const sortTxt = s.key ? `按${(all.find(c => c[0] === s.key) || [0, s.key])[1]}${s.dir === 'asc' ? '升序' : '降序'}` : `默认按${kind === 'reviewed' ? '复核' : '提交'}时间倒序`;
   const hasF = Object.values(f).some(Boolean) || (kind === 'mine' && mineTab !== 'all');
   tbd.innerHTML = rows.map(r => rowHtml(kind, r)).join('') || `<tr><td colspan="${cols.length + 1}" class="empty">${bad ? '开始时间不能晚于结束时间，请调整后重试' : '暂无符合条件的资料'}${hasF && !bad ? `<div style="margin-top:10px"><button class="btn sm" onclick="resetFilt('${kind}')">清空筛选</button></div>` : ''}</td></tr>`;
   const tf = $('#tfoot'); if (tf) tf.innerHTML = `<span>共 ${rows.length} 条，${sortTxt}</span>`;
@@ -526,7 +562,7 @@ function resetFilt(kind) { clearTimeout(dbT[kind]); filt[kind] = {}; hdr = { kin
 function syncUrl() {
   const p = new URLSearchParams();
   p.set('p', route.page === 'detail' || route.page === 'resubmit' ? route.from : route.page);
-  ['mine', 'pending', 'reviewed'].forEach(k => {
+  ['mine', 'pending', 'review', 'reviewed'].forEach(k => {
     Object.keys(filt[k]).forEach(n => { if (filt[k][n]) p.set(k + '.' + n, filt[k][n]); });
     if (sort[k].key) { p.set(k + '.sort', sort[k].key); p.set(k + '.dir', sort[k].dir); }
   });
@@ -536,9 +572,11 @@ function syncUrl() {
 function loadUrl() {
   const q = new URLSearchParams(location.hash.replace(/^#/, ''));
   const p = q.get('p');
-  if (p === 'pending' || p === 'reviewed') { role = 'DT'; route = { page: p, id: null, from: null }; }
+  if (p === 'pending') { role = 'MK'; route = { page: 'pending', id: null, from: null }; }
+  else if (p === 'review') { role = 'CK'; route = { page: 'review', id: null, from: null }; }
+  else if (p === 'reviewed') { role = 'CK'; route = { page: 'reviewed', id: null, from: null }; }
   else if (p === 'mine') { role = 'AE'; route = { page: 'mine', id: null, from: null }; }
-  ['mine', 'pending', 'reviewed'].forEach(k => {
+  ['mine', 'pending', 'review', 'reviewed'].forEach(k => {
     [...F_FIELDS[k], 'from', 'to'].forEach(n => { const v = q.get(k + '.' + n); if (v) filt[k][n] = v.slice(0, 50); });
     const st = q.get(k + '.st'); if (k === 'reviewed' && (st === S.D || st === S.R)) filt[k].st = st;
     const sk = q.get(k + '.sort'), sd = q.get(k + '.dir');
@@ -550,9 +588,10 @@ function loadUrl() {
 /* ========== 导航 ========== */
 const MENUS = {
   AE: [{ k: 'new', t: '新建提交', i: '＋' }, { k: 'mine', t: '我的提交', i: '☰', badge: () => DB.filter(r => r.submitter === me() && r.status === S.R).length }],
-  DT: [{ k: 'pending', t: '待审核', i: '◷', badge: () => DB.filter(r => r.status === S.P).length }, { k: 'reviewed', t: '已审核', i: '✓' }]
+  MK: [{ k: 'pending', t: '待审核', i: '◷', badge: () => DB.filter(r => r.status === S.P).length }, { k: 'reviewed', t: '已审核', i: '✓' }],
+  CK: [{ k: 'review', t: '待复核', i: '◎', badge: () => DB.filter(r => r.status === S.V).length }, { k: 'reviewed', t: '已审核', i: '✓' }]
 };
-const TITLES = { new: '新建提交', mine: '我的提交', resubmit: '修改重提', pending: '待审核', reviewed: '已审核', detail: '资料详情' };
+const TITLES = { new: '新建提交', mine: '我的提交', resubmit: '修改重提', pending: '待审核', review: '待复核', reviewed: '已审核', detail: '资料详情' };
 
 function go(page, id, from) {
   route = { page, id: id || null, from: from || (page === 'detail' || page === 'resubmit' ? route.page === 'detail' ? route.from : route.page : null) };
@@ -566,18 +605,18 @@ function renderNav() {
   const active = route.page === 'detail' || route.page === 'resubmit' ? route.from : route.page;
   $('#nav').innerHTML = `<div class="nav-group">资料收集箱</div>` + MENUS[role].map(m => {
     const b = m.badge ? m.badge() : 0;
-    return `<a class="${active === m.k ? 'active' : ''}" onclick="go('${m.k}')"><span class="ico">${m.i}</span><span class="txt">${m.t}</span>${b ? `<span class="badge" title="${m.k === 'mine' ? '已退回数' : '待处理数'}">${b}</span>` : ''}</a>`;
+    return `<a class="${active === m.k ? 'active' : ''}" onclick="go('${m.k}')"><span class="ico">${m.i}</span><span class="txt">${m.t}</span>${b ? `<span class="badge" title="${m.k === 'mine' ? '已退回数' : m.k === 'review' ? '待复核数' : '待处理数'}">${b}</span>` : ''}</a>`;
   }).join('');
   const parent = route.from ? ` / ${TITLES[route.from]}` : '';
   $('#crumb').innerHTML = `账户中心 / 资料收集箱${parent} / <b>${TITLES[route.page]}</b>`;
   $('#avatar').textContent = me()[0];
 }
 function render() {
-  const allowed = role === 'AE' ? ['new', 'mine', 'resubmit', 'detail'] : ['pending', 'reviewed', 'detail'];
-  if (!allowed.includes(route.page)) route = { page: role === 'AE' ? 'new' : 'pending', id: null, from: null };
+  const allowed = role === 'AE' ? ['new', 'mine', 'resubmit', 'detail'] : role === 'MK' ? ['pending', 'reviewed', 'detail'] : ['review', 'reviewed', 'detail'];
+  if (!allowed.includes(route.page)) route = { page: role === 'AE' ? 'new' : role === 'MK' ? 'pending' : 'review', id: null, from: null };
   renderNav();
   const v = $('#view');
-  ({ new: () => renderForm(v), resubmit: () => renderForm(v, find(route.id)), mine: () => renderMine(v), pending: () => renderDT(v, 'pending'), reviewed: () => renderDT(v, 'reviewed'), detail: () => renderDetail(v) })[route.page]();
+  ({ new: () => renderForm(v), resubmit: () => renderForm(v, find(route.id)), mine: () => renderMine(v), pending: () => renderDT(v, 'pending'), review: () => renderDT(v, 'review'), reviewed: () => renderDT(v, 'reviewed'), detail: () => renderDetail(v) })[route.page]();
 }
 
 /* ========== F01/F03 新建提交 & 修改重提 ========== */
@@ -591,7 +630,7 @@ function renderForm(v, rec) {
   <div class="card"><div class="form">
     <div class="fi"><label class="req">账户号码</label><div class="ctl">
       <input class="input" id="fAcct" maxlength="20" placeholder="请输入客户账户号码" value="${rec ? esc(rec.account) : ''}" ${rec ? 'readonly' : ''}>
-      ${rec ? `<div class="hint"><span>重提时账户号码不可修改<span class="tag-warn">待确认：是否可改</span></span></div>` : `<div class="hint"><span>格式校验规则、是否校验账户存在<span class="tag-warn">待确认</span></span></div>`}
+      ${rec ? `<div class="hint"><span>重提时账户号码只读，不可修改</span></div>` : `<div class="hint"><span>8 位数字；校验账户是否存在</span></div>`}
       <div class="errmsg" id="eAcct"></div></div></div>
     <div class="fi"><label class="req">资料类型</label><div class="ctl">
       <input class="input" id="fType" maxlength="50" placeholder="请输入资料类型，如：身份证明文件更新" value="${c ? esc(c.type) : ''}">
@@ -636,12 +675,25 @@ function renderFiles() {
   $('#flist').innerHTML = form.files.map((f, i) => `<div class="frow"><span class="ext">${extOf(f.name)}</span><span class="fn" title="${esc(f.name)}">${esc(f.name)}</span><span class="fs">${fmtSize(f.size)}</span><button class="link red" onclick="rmFile(${i})">删除</button></div>`).join('')
     + (form.files.length ? `<div class="hint"><span>已选 ${form.files.length}/10 个</span></div>` : '');
 }
+/* 同一账户 + 同一资料类型是否存在在途（待处理）申请 */
+function findDup(acct, type, exclude) {
+  return DB.find(r => r !== exclude && r.account === acct && cur(r).type === type && r.status === S.P);
+}
 function submitForm() {
   const acct = $('#fAcct').value.trim(), type = $('#fType').value.trim(), desc = $('#fDesc').value.trim();
   let ok = true;
   const setE = (id, inp, msg) => { $(id).textContent = msg; if (inp) $(inp).classList.toggle('err', !!msg); if (msg) ok = false; };
-  setE('#eAcct', '#fAcct', acct ? '' : '请输入账户号码');
+  let acctErr = '';
+  if (!acct) acctErr = '请输入账户号码';
+  else if (!/^\d{8}$/.test(acct)) acctErr = '账户号码为 8 位数字';
+  else if (!ACCOUNTS.includes(acct)) acctErr = '账户不存在，请核对后重试';
+  setE('#eAcct', '#fAcct', acctErr);
   setE('#eType', '#fType', type ? '' : '请输入资料类型');
+  /* 同一账户 + 同一资料类型存在「待处理」申请时拦截提交 */
+  if (!acctErr && type) {
+    const dup = findDup(acct, type, form.rec);
+    if (dup) { $('#eType').textContent = `该账户该资料类型已有在途申请（${dup.id}），请勿重复提交`; $('#fType').classList.add('err'); ok = false; }
+  }
   if (!form.files.length) { $('#eFile').textContent = '请至少上传 1 个附件'; ok = false; }
   if (!ok) return toast('请完善必填项', true);
   const t = now(), files = form.files.map(f => ({ ...f }));
@@ -664,7 +716,7 @@ function submitForm() {
 /* ========== F02 我的提交 ========== */
 function renderMine(v) {
   const mine = DB.filter(r => r.submitter === me());
-  const tabs = [['all', '全部'], [S.P, S.P], [S.D, S.D], [S.R, S.R]];
+  const tabs = [['all', '全部'], [S.P, S.P], [S.V, S.V], [S.D, S.D], [S.R, S.R]];
   v.innerHTML = `<div class="page-h"><h2>我的提交</h2><div class="sp"></div><button class="btn primary" onclick="go('new')">＋ 新建提交</button></div>
   <div class="card">
     <div class="tabs">${tabs.map(([k, t]) => `<a class="${mineTab === k ? 'on' : ''}" onclick="switchTab('${k}')">${t}<span class="n">${k === 'all' ? mine.length : mine.filter(r => r.status === k).length}</span></a>`).join('')}</div>
@@ -676,10 +728,12 @@ function renderMine(v) {
 /* 切换页签：清空筛选条件与排序 */
 function switchTab(k) { mineTab = k; filt.mine = {}; sort.mine = { key: '', dir: '' }; hdr = { kind: '', key: '' }; syncUrl(); render(); }
 
-/* ========== F04/F05/F06 Data Team 列表 ========== */
+/* ========== F04/F19/F05 列表：待审核（maker）/ 待复核（checker）/ 已审核 ========== */
 function renderDT(v, kind) {
-  const pend = kind === 'pending';
-  v.innerHTML = `<div class="page-h"><h2>${pend ? '待审核' : '已审核'}</h2><span style="color:var(--muted)">${pend ? '状态为「待处理」的资料' : '状态为「已完成」或「已退回」的资料'}</span><div class="sp"></div>${pend ? '' : `<button class="btn" onclick="openExport()">⇩ 导出操作记录 Excel</button>`}</div>
+  const pend = kind === 'pending', rev = kind === 'review';
+  const title = pend ? '待审核' : rev ? '待复核' : '已审核';
+  const sub = pend ? '状态为「待处理」的资料，由 Maker 初审' : rev ? '状态为「待复核」的资料，由 Checker 复核' : '状态为「已完成」或「已退回」的资料';
+  v.innerHTML = `<div class="page-h"><h2>${title}</h2><span style="color:var(--muted)">${sub}</span><div class="sp"></div>${rev || pend ? '' : `<button class="btn" onclick="openExport()">⇩ 导出操作记录 Excel</button>`}</div>
   <div class="card">${filterBar(kind, filt[kind])}</div>
   <div class="card"><div id="tblBox"></div></div>`;
   renderTable(kind);
@@ -750,19 +804,20 @@ function renderDetail(v) {
   if (!r) { v.innerHTML = `<div class="card noauth">申请不存在</div>`; return; }
   if (role === 'AE' && r.submitter !== me()) { v.innerHTML = `<div class="card noauth">无权查看：AE 仅可查看本人提交的资料。</div>`; return; }
   const c = cur(r), sel = r.versions[(detailVer || c.v) - 1];
-  const s3 = r.status === S.D ? 'done' : r.status === S.R ? 'ret' : '';
-  const isDT = role === 'DT';
+  const isDT = role !== 'AE';
+  const backTo = role === 'AE' ? 'mine' : role === 'MK' ? 'pending' : 'review';
   v.innerHTML = `
   <div class="page-h"><h2>资料详情</h2><span class="mono" style="color:var(--sub)">${r.id}</span>${stTag(r.status)}<div class="sp"></div>
     ${!isDT && r.status === S.R ? `<button class="btn primary" onclick="go('resubmit','${r.id}','mine')">修改重提</button>` : ''}
     <button class="btn" onclick="exportPdf('${r.id}')">⇩ 导出操作记录 PDF</button>
-    <button class="btn" onclick="go('${route.from || (isDT ? 'pending' : 'mine')}')">返回列表</button></div>
+    <button class="btn" onclick="go('${route.from || backTo}')">返回列表</button></div>
   ${r.status === S.R ? `<div class="alert red"><b>退回原因：</b><span>${esc(c.returnReason)}</span><span style="margin-left:auto;color:var(--muted);white-space:nowrap">${esc(r.handler)} · ${r.handleTime}</span></div>` : ''}
   <div class="card"><h3>状态追踪</h3>
     <div class="steps">
       <div class="step ok"><div class="dot">1</div><div class="t">${c.v > 1 ? '重新提交' : '已提交'}</div><div class="s">${esc(r.submitter)} · V${c.v}<br>${c.time}</div></div>
-      <div class="step ${r.status === S.P ? 'cur' : 'ok'}"><div class="dot">2</div><div class="t">Data Team 处理</div><div class="s">${r.status === S.P ? '待处理' : esc(r.handler)}</div></div>
-      <div class="step ${s3}"><div class="dot">${r.status === S.D ? '✓' : r.status === S.R ? '!' : '3'}</div><div class="t">${r.status === S.P ? '处理结果' : r.status}</div><div class="s">${r.handleTime || '—'}</div></div>
+      <div class="step ${r.maker ? 'ok' : r.status === S.P ? 'cur' : ''}"><div class="dot">2</div><div class="t">Maker 初审</div><div class="s">${r.maker ? `${esc(r.maker)}<br>${r.makerTime}` : r.status === S.P ? '待初审' : '—'}</div></div>
+      <div class="step ${r.checker ? 'ok' : r.status === S.V ? 'cur' : ''}"><div class="dot">3</div><div class="t">Checker 复核</div><div class="s">${r.checker ? `${esc(r.checker)}<br>${r.handleTime}` : r.status === S.V ? '待复核' : '—'}</div></div>
+      <div class="step ${r.status === S.D ? 'done' : r.status === S.R ? 'ret' : ''}"><div class="dot">${r.status === S.D ? '✓' : r.status === S.R ? '!' : '4'}</div><div class="t">${r.status === S.D || r.status === S.R ? r.status : '处理结果'}</div><div class="s">${r.status === S.D || r.status === S.R ? r.handleTime : '—'}</div></div>
     </div>
     <div class="grid">
       <div class="kv"><span>申请编号</span><b class="mono">${r.id}</b></div>
@@ -771,9 +826,10 @@ function renderDetail(v) {
       <div class="kv"><span>提交人</span><b>${esc(r.submitter)}</b></div>
       <div class="kv"><span>首次提交</span><b>${r.versions[0].time}</b></div>
       <div class="kv"><span>最近提交</span><b>${c.time}</b></div>
-      ${r.status === S.D ? `<div class="kv full"><span>处理备注</span><b>${esc(r.handleNote) || '—'}</b></div>` : ''}
-      <div class="kv full"><span>经办信息</span><b style="font-weight:400">提交人 ${esc(r.submitter)}　·　当前处理人 ${esc(r.handler) || '未分配'}　·　处理时间 ${r.handleTime || '—'}<br><span style="color:var(--muted);font-size:12px">电子凭证：操作记录以系统登录账号及操作时间戳为凭，替代线下手写签名。</span></b></div>
-      ${r.status === S.R ? '' : `<div class="kv full"><span>归档信息</span><b style="font-weight:400">状态 <span class="st ${r.archive.status === ARCH.Y ? 'g' : 'n'}">${r.archive.status}</span>${r.archive.status === ARCH.Y ? `　·　影像类型 ${r.archive.types.join('、')}　·　归档人 ${esc(r.archive.by)}　·　归档时间 ${r.archive.time}` : ''}</b></div>`}
+      ${r.maker ? `<div class="kv full"><span>初审备注</span><b>${esc(r.makerNote) || '—'}</b></div>` : ''}
+      ${r.status === S.D ? `<div class="kv full"><span>复核意见</span><b>${esc(r.handleNote) || '—'}</b></div>` : ''}
+      <div class="kv full"><span>经办信息</span><b style="font-weight:400">提交人 ${esc(r.submitter)}　·　初审人 ${esc(r.maker) || '—'}　·　复核人 ${esc(r.checker) || '—'}<br><span style="color:var(--muted);font-size:12px">电子凭证：操作记录以系统登录账号及操作时间戳为凭，替代线下手写签名。</span></b></div>
+      ${r.status === S.R ? '' : `<div class="kv full"><span>归档信息</span><b style="font-weight:400">${r.status === S.V ? '状态 —（Checker 复核通过后归档）' : `状态 <span class="st ${r.archive.status === ARCH.Y ? 'g' : 'n'}">${r.archive.status}</span>${r.archive.status === ARCH.Y ? `　·　影像类型 ${r.archive.types.join('、')}　·　归档人 ${esc(r.archive.by)}　·　归档时间 ${r.archive.time}` : ''}`}</b></div>`}
     </div>
   </div>
   <div class="two">
@@ -789,15 +845,11 @@ function renderDetail(v) {
         <div class="page-h" style="margin-bottom:8px"><b>附件（${sel.files.length}）</b><div class="sp"></div><button class="btn sm" onclick="packDl('${r.id}',${sel.v})">⇩ 全部打包下载</button></div>
         ${sel.files.map((f, i) => `<div class="frow"><span class="ext">${extOf(f.name)}</span><span class="fn">${esc(f.name)}</span><span class="fs">${fmtSize(f.size)}</span><button class="link" onclick="dl('${r.id}',${sel.v},${i})">下载</button></div>`).join('')}
       </div>
-      ${isDT ? `<div class="card"><h3>处理操作</h3>${r.status === S.P
-        ? `<div class="ops"><button class="btn success" onclick="openArchive('${r.id}')">✓ 标记完成并归档</button><button class="btn danger" onclick="openReturn('${r.id}')">↩ 退回</button><span class="note">完成后为终态，不可再操作</span></div>`
-        : r.status === S.D && r.archive.status === ARCH.N
-          ? `<div class="alert red" style="font-size:13px">该资料已完成但归档失败（未归档），请补归档。</div><div class="ops"><button class="btn success" onclick="openReArch('${r.id}')">补归档</button></div>`
-          : `<div class="ops"><span class="note">该资料已${r.status === S.D ? '完成并归档，为终态，不可再操作' : '退回，等待 AE 修改重提'}。</span></div>`}</div>` : ''}
+      ${isDT ? `<div class="card"><h3>处理操作</h3>${opsHtml(r)}</div>` : ''}
     </div>
     <div class="card"><h3>操作记录</h3>
-      <ul class="tl">${r.logs.slice().reverse().map(l => `<li class="a-${l.action}"><div class="h"><b>${l.action}</b>${l.v ? `<span class="vtag">V${l.v}</span>` : ''}<span>${esc(l.op)}</span></div><div class="tm">${l.time}</div>${l.note ? `<div class="nt">${l.action === '退回' ? '退回原因：' : l.action === '标记完成' ? '处理备注：' : ''}${esc(l.note)}</div>` : ''}</li>`).join('')}</ul>
-      <div style="margin-top:12px;font-size:12px;color:var(--muted)">以上记录以系统登录账号及操作时间戳为凭，不可修改删除。</div>
+      <ul class="tl">${(role === 'AE' ? r.logs.filter(l => l.action !== '下载' && l.action !== '打包下载') : r.logs).slice().reverse().map(l => `<li class="a-${l.action}"><div class="h"><b>${l.action}</b>${l.v ? `<span class="vtag">V${l.v}</span>` : ''}<span>${esc(l.op)}</span></div><div class="tm">${l.time}</div>${l.note ? `<div class="nt">${l.action === '退回' || l.action === '复核驳回' ? '退回原因：' : l.action === '复核通过' ? '复核意见：' : l.action === '提交复核' ? '初审备注：' : ''}${esc(l.note)}</div>` : ''}</li>`).join('')}</ul>
+      <div style="margin-top:12px;font-size:12px;color:var(--muted)">以上记录以系统登录账号及操作时间戳为凭，不可修改删除。${role === 'AE' ? '下载记录仅 Data Team 可见。' : ''}</div>
     </div>
   </div>`;
 }
@@ -805,9 +857,70 @@ function renderDetail(v) {
 /* ========== 弹窗 F08 ========== */
 function openModal(html) { $('#modal').innerHTML = html; $('#mask').classList.add('show'); }
 function closeModal() { $('#mask').classList.remove('show'); }
+/* F08/F19 处理操作区：Maker 初审 → Checker 复核 → 通过后归档 */
+function opsHtml(r) {
+  if (role === 'MK') {
+    if (r.status === S.P) return `<div class="ops"><button class="btn success" onclick="openSubmitReview('${r.id}')">✓ 初审通过，提交复核</button><button class="btn danger" onclick="openReturn('${r.id}')">↩ 退回</button><span class="note">退回由 Maker 直接生效；通过后进入 Checker 复核</span></div>`;
+    if (r.status === S.V) return `<div class="ops"><span class="note">已于 ${r.makerTime} 由 ${esc(r.maker)} 提交复核，等待 Checker 处理。</span></div>`;
+  }
+  if (role === 'CK') {
+    if (r.status === S.V) {
+      if (r.maker === me()) return `<div class="alert red" style="font-size:13px">该申请由你初审，按「Maker ≠ Checker」规则不能由你复核，请转交其他 Checker。</div>`;
+      return `<div class="ops"><button class="btn success" onclick="openArchive('${r.id}')">✓ 复核通过并归档</button><button class="btn danger" onclick="openReject('${r.id}')">↩ 复核驳回</button><span class="note">通过后状态为「已完成」并归档；驳回直接退回 AE</span></div>`;
+    }
+    if (r.status === S.P) return `<div class="ops"><span class="note">该资料待 Maker 初审，Checker 不参与初审。</span></div>`;
+  }
+  if (r.status === S.D && r.archive.status === ARCH.N) {
+    return role === 'CK'
+      ? `<div class="alert red" style="font-size:13px">该资料已完成但归档失败（未归档），请补归档。</div><div class="ops"><button class="btn success" onclick="openReArch('${r.id}')">补归档</button></div>`
+      : `<div class="alert red" style="font-size:13px">该资料已完成但归档失败（未归档），补归档由 Checker 执行。</div><div class="ops"><span class="note">Maker 仅可查看，不可操作。</span></div>`;
+  }
+  if (r.status === S.D) return `<div class="ops"><span class="note">该资料已完成并归档，为终态，不可再操作。${role === 'MK' ? '（Maker 仅可查看）' : ''}</span></div>`;
+  if (r.status === S.R) return `<div class="ops"><span class="note">该资料已退回，等待 AE 修改重提。</span></div>`;
+  return `<div class="ops"><span class="note">当前状态无可执行操作。</span></div>`;
+}
+function openSubmitReview(id) {
+  const r = find(id), c = cur(r);
+  openModal(`<div class="mh">初审通过，提交复核<button class="x" onclick="closeModal()">×</button></div>
+  <div class="mb"><div class="alert blue" style="font-size:13px">申请编号 <span class="mono">${id}</span>，V${c.v} 共 ${c.files.length} 个附件。提交后状态变为「待复核」，由 Checker 复核通过后才会归档。</div>
+    <div style="margin-bottom:6px">初审备注</div>
+    <textarea class="textarea" id="mNote" maxlength="200" placeholder="选填，可说明核对结果"></textarea>
+    <div class="hint"><span>选填</span><span id="mCnt">0/200</span></div></div>
+  <div class="mf"><button class="btn" onclick="closeModal()">取消</button><button class="btn primary" onclick="doSubmitReview('${id}')">提交复核</button></div>`);
+  const t = $('#mNote'); if (t) t.oninput = () => $('#mCnt').textContent = t.value.length + '/200';
+}
+function doSubmitReview(id) {
+  const r = find(id);
+  if (r.status !== S.P) { closeModal(); toast('该资料已被处理，请刷新查看', true); return render(); }
+  const note = ($('#mNote') && $('#mNote').value.trim()) || '';
+  Object.assign(r, { status: S.V, maker: me(), makerTime: now(), makerNote: note });
+  log(r, '提交复核', note);
+  closeModal(); toast('已提交复核，等待 Checker 处理');
+  render();
+}
+function openReject(id) {
+  openModal(`<div class="mh">复核驳回<button class="x" onclick="closeModal()">×</button></div>
+  <div class="mb"><div style="margin-bottom:10px;color:var(--sub)">申请编号 <span class="mono">${id}</span>，驳回后直接退回 AE，AE 可修改并重新提交（不回到 Maker 环节）。</div>
+    <div style="margin-bottom:6px"><span style="color:var(--ret)">*</span> 驳回意见</div>
+    <textarea class="textarea" id="mReason" maxlength="200" placeholder="请说明需要 AE 补充或修改的内容"></textarea>
+    <div class="hint"><span>必填，将展示给 AE</span><span id="mCnt">0/200</span></div></div>
+  <div class="mf"><button class="btn" onclick="closeModal()">取消</button><button class="btn danger" id="mOk" disabled onclick="doReject('${id}')">确认驳回</button></div>`);
+  const t = $('#mReason');
+  t.oninput = () => { $('#mCnt').textContent = t.value.length + '/200'; $('#mOk').disabled = !t.value.trim(); };
+  t.focus();
+}
+function doReject(id) {
+  const r = find(id), reason = $('#mReason').value.trim();
+  if (!reason) return;
+  if (r.status !== S.V) { closeModal(); toast('该资料已被处理，请刷新查看', true); return render(); }
+  Object.assign(r, { status: S.R, handler: me(), handleTime: now(), handleNote: reason, checker: me() });
+  cur(r).returnReason = reason;
+  log(r, '复核驳回', reason);
+  closeModal(); toast('已驳回并退回 AE'); render();
+}
 function openReturn(id) {
   openModal(`<div class="mh">退回资料<button class="x" onclick="closeModal()">×</button></div>
-  <div class="mb"><div style="margin-bottom:10px;color:var(--sub)">申请编号 <span class="mono">${id}</span>，退回后 AE 可修改并重新提交。</div>
+  <div class="mb"><div style="margin-bottom:10px;color:var(--sub)">申请编号 <span class="mono">${id}</span>，退回后 AE 可修改并重新提交；退回由 Maker 直接生效，无需复核。</div>
     <div style="margin-bottom:6px"><span style="color:var(--ret)">*</span> 退回原因</div>
     <textarea class="textarea" id="mReason" maxlength="200" placeholder="请说明需要 AE 补充或修改的内容"></textarea>
     <div class="hint"><span>必填，将展示给 AE</span><span id="mCnt">0/200</span></div></div>
@@ -870,15 +983,16 @@ function openArchive(id, re) {
       <div class="msel-pop" id="mTypePop"><div class="msel-hd"><input class="msel-search" id="mselSearch" placeholder="搜索影像类型" oninput="mselFilter(this.value)" onkeydown="event.stopPropagation()" onclick="event.stopPropagation()"><span class="msel-acts"><a onclick="mselAll(event)">全选</a><a onclick="mselClear(event)">清空</a></span></div>
         ${IMG_TYPES.map((t, i) => `<label data-t="${t}"><input type="checkbox" id="mt${i}" value="${t}" onchange="mselChange('${t}',this.checked)">${t}</label>`).join('')}
         <div class="msel-none" id="mselNone" style="display:none">无匹配的影像类型</div></div></div>`;
-  openModal(`<div class="mh">${re ? '补归档' : '标记完成并归档'}<button class="x" onclick="closeModal()">×</button></div>
+  openModal(`<div class="mh">${re ? '补归档' : '复核通过并归档'}<button class="x" onclick="closeModal()">×</button></div>
   <div class="mb"><div class="alert blue" style="font-size:13px">${re ? '' : '确认后状态为「已完成」，为终态不可撤销；'}将当前版本 V${c.v} 全部 ${c.files.length} 个附件归档至 ODS 影像中心，不回写账户主数据。</div>
     <div style="margin-bottom:6px"><span style="color:var(--ret)">*</span> 影像类型（多选，至少 1 项，本单全部附件归入所选类型）</div>
+    ${re ? '' : `<div style="margin:-4px 0 12px;font-size:12px;color:var(--muted)">由 Checker ${esc(me())} 复核通过并归档；初审人 ${esc(r.maker) || '—'}，不可与复核人相同。</div>`}
     ${typeBox}
-    ${re ? '' : `<div style="margin:14px 0 6px">处理备注</div>
+    ${re ? '' : `<div style="margin:14px 0 6px">复核意见</div>
     <textarea class="textarea" id="mNote" maxlength="200" placeholder="选填"></textarea>
     <div class="hint"><span>选填</span><span id="mCnt">0/200</span></div>`}
     <div style="margin-top:12px;font-size:12px;color:var(--muted)">演示开关：<label><input type="checkbox" ${ARCH_DEMO.typeFail ? 'checked' : ''} onchange="ARCH_DEMO.typeFail=this.checked;openArchive('${id}',${!!re})"> 模拟影像类型接口不可用</label>　<label><input type="checkbox" ${ARCH_DEMO.archFail ? 'checked' : ''} onchange="ARCH_DEMO.archFail=this.checked"> 模拟归档接口失败</label></div></div>
-  <div class="mf"><button class="btn" onclick="closeModal()">取消</button><button class="btn success" id="mOk" disabled onclick="doArchive('${id}',${!!re})">${re ? '确认归档' : '确认完成'}</button></div>`);
+  <div class="mf"><button class="btn" onclick="closeModal()">取消</button><button class="btn success" id="mOk" disabled onclick="doArchive('${id}',${!!re})">${re ? '确认归档' : '确认通过并归档'}</button></div>`);
   const t = $('#mNote'); if (t) t.oninput = () => $('#mCnt').textContent = t.value.length + '/200';
 }
 function openReArch(id) { openArchive(id, true); }
@@ -887,22 +1001,24 @@ function doArchive(id, re) {
   const types = msel.slice();
   if (!types.length) return toast('请至少选择 1 个影像类型', true);
   if (re) {
+    if (role !== 'CK') { closeModal(); toast('补归档仅 Checker 可执行', true); return render(); }
     if (r.status !== S.D || r.archive.status === ARCH.Y) { closeModal(); toast('该资料无需补归档', true); return render(); }
   } else {
-    if (!guard(r)) return;
-    const note = $('#mNote').value.trim();
-    Object.assign(r, { status: S.D, handler: me(), handleTime: now(), handleNote: note });
-    log(r, '标记完成', note);
+    if (r.status !== S.V) { closeModal(); toast('该资料已被处理，请刷新查看', true); return render(); }
+    if (r.maker === me()) { closeModal(); toast('Maker ≠ Checker：不能复核自己初审的申请', true); return render(); }
+    const note = ($('#mNote') && $('#mNote').value.trim()) || '';
+    Object.assign(r, { status: S.D, handler: me(), handleTime: now(), handleNote: note, checker: me() });
+    log(r, '复核通过', note);
   }
   const c = cur(r);
   if (ARCH_DEMO.archFail) {
     r.archive = { status: ARCH.N, types: [], by: '', time: '' };
     log(r, re ? '补归档失败' : '归档失败', `影像类型：${types.join('、')}；失败原因：影像中心归档接口超时`);
-    closeModal(); toast(re ? '补归档失败，请稍后重试' : '已标记完成，但归档失败，可在已审核页补归档', true);
+    closeModal(); toast(re ? '补归档失败，请稍后重试' : '已复核通过，但归档失败，可在已审核页补归档', true);
   } else {
     r.archive = { status: ARCH.Y, types, by: me(), time: now() };
     log(r, re ? '补归档' : '归档', `影像类型：${types.join('、')}；V${c.v} 共 ${c.files.length} 个附件已归档至影像中心`);
-    closeModal(); toast(re ? '补归档成功' : '已标记完成并归档');
+    closeModal(); toast(re ? '补归档成功' : '已复核通过并归档');
   }
   render();
 }
@@ -917,7 +1033,11 @@ function doReturn(id) {
 }
 
 /* ========== 初始化 ========== */
-$('#roleSel').onchange = e => { role = e.target.value; route = { page: role === 'AE' ? 'new' : 'pending', id: null, from: null }; hdr = { kind: '', key: '' }; syncUrl(); render(); toast('已切换为 ' + (role === 'AE' ? 'AE（张伟）' : 'Data Team（李娜）')); };
+$('#roleSel').onchange = e => {
+  role = e.target.value;
+  route = { page: role === 'AE' ? 'new' : role === 'MK' ? 'pending' : 'review', id: null, from: null };
+  hdr = { kind: '', key: '' }; syncUrl(); render(); toast('已切换为 ' + ROLE_LABEL[role]);
+};
 $('#collapseBtn').onclick = () => { const s = $('#side'); s.classList.toggle('collapsed'); $('#collapseBtn').textContent = s.classList.contains('collapsed') ? '»' : '«'; };
 $('#mask').onclick = e => { if (e.target.id === 'mask') closeModal(); };
 document.addEventListener('click', e => {
@@ -926,6 +1046,8 @@ document.addEventListener('click', e => {
 });
 loadUrl();
 render();
+/* 角标：操作后即时刷新（render 内），另每 10 分钟轮询一次 */
+setInterval(() => { renderNav(); }, 600000);
 </script>
 </body>
 </html>
