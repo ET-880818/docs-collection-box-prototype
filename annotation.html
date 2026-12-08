@@ -124,7 +124,7 @@ const PAGES = [
   <div class="alert blue">提交后资料进入 Data Team「待审核」队列，处理结果可在「我的提交」中跟踪。</div>
   <div class="card">
     <div class="fi"><label class="req">账户号码</label><div class="c">${A(1, '<div class="ip">请输入客户账户号码</div>')}<div class="hint"><span>8 位数字，需校验账户存在</span></div></div></div>
-    <div class="fi"><label class="req">资料类型</label><div class="c">${A(2, '<div class="ip">请输入资料类型，如：身份证明文件更新</div>')}<div class="hint"><span>自由填写</span><span>0/50</span></div></div></div>
+    <div class="fi"><label class="req">资料类型</label><div class="c">${A(2, '<div class="ip">请选择资料类型 ▾</div>')}<div class="hint"><span>下拉单选，6 个固定枚举</span></div></div></div>
     <div class="fi"><label>说明</label><div class="c">${A(3, '<div class="ip ta">补充说明资料内容、变更原因等（选填）</div>')}<div class="hint"><span></span><span>0/500</span></div></div></div>
     <div class="fi"><label class="req">附件</label><div class="c">${A(4, '<div class="drop">⇪ 点击或拖拽文件到此处上传<br>支持 PDF / JPG / PNG / XLSX / DOCX / MSG（邮件格式），单个文件 ≤ 20MB（正式环境按 ODS 存储限制），最多 10 个</div>')}
       ${A(5, fr('pdf', '银行卡变更申请表.pdf', '860 KB', '<span class="lk red">删除</span>') + fr('png', '新银行卡正面.png', '2.3 MB', '<span class="lk red">删除</span>'), 'margin-top:4px')}<div class="hint"><span>已选 2/10 个</span></div></div></div>
@@ -132,11 +132,11 @@ const PAGES = [
   </div>`, `${A(10, 'AE（张伟）▾')}`),
   notes: [
     [1, '账户号码', '输入框', '必填', '8 位数字；为空提示「请输入账户号码」；账户不存在提示「账户不存在，请核对后重试」', '提交时校验，输入框标红', 'F01'],
-    [2, '资料类型', '输入框', '必填', '自由文本 ≤50 字，实时计数；为空提示「请输入资料类型」', '—', 'F01'],
+    [2, '资料类型', '下拉单选清单', '必填', '固定枚举 6 项：客户资料 / 佣金/利率 / 激活/冻结/销户 / 重新发信(Welcome/PW) / 子账户 / 更新/创建AE Code；默认「请选择资料类型」为空；为空提示「请选择资料类型」', '单选；重提时可改选；同账户 + 同资料类型存在待处理申请时拦截', 'F01'],
     [3, '说明', '多行文本', '选填', '≤500 字，实时计数', '—', 'F01'],
     [4, '附件上传区', '点击/拖拽上传', '必填', '至少 1 个；格式 pdf/jpg/png/xlsx/docx/msg；单个文件大小按 ODS 现有存储限制（原型演示按 20MB）；最多 10 个。不合规文件不加入列表，逐个提示原因。msg 为 Outlook 邮件文件（邮件审批场景），仅存储原件、不解析内容；ODS 侧已支持，开发仅需放开格式', '点击打开文件选择；拖入时边框高亮；安全扫描按 ODS 现有安全规则执行', 'F01'],
     [5, '附件列表', '列表', '—', '—', '展示格式、文件名、大小；可逐个删除；底部显示已选数量', 'F01'],
-    [6, '提交', '主按钮', '—', '必填项未完成时提示「请完善必填项」', '生成申请编号（ZL+yyyyMMdd+4 位当日序号），状态=待处理，记录操作「提交」，跳转详情页。同账户 + 同资料类型存在「待处理」申请时拦截，提示「该账户该资料类型已有在途申请，请勿重复提交」', 'F01 F09'],
+    [6, '提交', '主按钮', '—', '必填项未完成时提示「请完善必填项」', '生成申请编号（ZL+yyyyMMdd+4 位当日序号），状态=待处理，记录操作「提交」，跳转详情页。同账户 + 同资料类型存在「待处理」申请时拦截，提示「该账户所选资料类型已有在途申请，请勿重复提交」', 'F01 F09'],
     [7, '重置', '按钮', '—', '—', '清空表单与已选附件', 'F01'],
     [9, '我的提交角标', '数字角标', '—', '—', '显示本人「已退回」记录数，为 0 不显示。操作后即时刷新，另每 10 分钟轮询一次', 'F11'],
     [10, '角色切换', '下拉（仅原型）', '—', '—', '原型演示用，切换 AE / Data Team 视角。正式版按登录账号角色展示菜单，入口为账户中心左侧菜单「资料收集箱」，复用账户中心登录与 SSO', 'F12'],
@@ -170,7 +170,7 @@ const PAGES = [
   ${A(1, '<div class="alert red"><b>退回原因：</b><span>护照有效期页缺失。</span><span style="margin-left:auto;color:#8c8c8c">李娜 · 2026-12-01 11:20</span></div>')}
   <div class="card">
     <div class="fi"><label class="req">账户号码</label><div class="c">${A(3, '<div class="ip v ro">60019230</div>')}<div class="hint"><span>重提时账户号码只读，不可修改</span></div></div></div>
-    <div class="fi"><label class="req">资料类型</label><div class="c">${A(4, '<div class="ip v">身份证明文件更新</div>')}</div></div>
+    <div class="fi"><label class="req">资料类型</label><div class="c">${A(4, '<div class="ip v">客户资料 ▾</div>')}</div></div>
     <div class="fi"><label>说明</label><div class="c"><div class="ip v ta">护照更新。</div></div></div>
     <div class="fi"><label class="req">附件</label><div class="c"><div class="drop">⇪ 点击或拖拽文件到此处上传</div>${A(5, fr('png', '护照首页.png', '1.9 MB', '<span class="lk red">删除</span>'), 'margin-top:4px')}</div></div>
     <div class="fi"><label></label><div class="c" style="display:flex;gap:8px">${A(6, '<span class="btn p">重新提交</span>')}${A(7, '<span class="btn">取消</span>')}</div></div>
@@ -179,7 +179,7 @@ const PAGES = [
     [1, '退回原因提示条', '提示条（红）', '—', '—', '展示 Data Team 填写的退回原因、处理人、处理时间', 'F03 F10'],
     [2, '版本标识', '标签', '—', '—', '显示当前版本 → 重提后版本', 'F03'],
     [3, '账户号码', '只读输入框', '—', '—', '只读，重提时不可修改', 'F03'],
-    [4, '资料类型 / 说明', '输入框', '类型必填', '同新建提交', '预填上一版本内容，可修改', 'F03'],
+    [4, '资料类型 / 说明', '下拉单选 / 输入框', '类型必选', '同新建提交（固定枚举 6 项）', '预填上一版本内容，可改选类型、可修改说明', 'F03'],
     [5, '附件', '上传区 + 列表', '必填', '同新建提交', '预填上一版本附件，可增删。上一版本附件在历史版本中保留，不被覆盖', 'F03'],
     [6, '重新提交', '主按钮', '—', '仅本人 + 状态=已退回可提交，否则提示「状态已变更，无法重提」', '版本号 +1，状态回到「待处理」，记录操作「重提」，跳转详情；Data Team 待审核角标 +1', 'F03 F09 F11'],
     [7, '取消', '按钮', '—', '—', '放弃修改，返回资料详情', 'F03'],
@@ -260,7 +260,7 @@ const PAGES = [
   ${A(10, '<div class="kv" style="grid-template-columns:1fr;margin-top:10px;padding-top:10px;border-top:1px solid #e8e8e8"><div><span>经办信息</span><b style="font-weight:400">提交人 张伟　·　当前处理人 未分配　·　处理时间 —<br><span style="color:#8c8c8c;font-size:12px">电子凭证：操作记录以系统登录账号及操作时间戳为凭，替代线下手写签名。</span></b></div></div>')}
   ${A(11, '<div class="kv" style="grid-template-columns:1fr;padding-top:10px;border-top:1px solid #e8e8e8"><div><span>归档信息</span><b style="font-weight:400">状态 <span class="st n">未归档</span></b></div></div>')}</div>
   <div class="card">${A(5, '<div class="tb"><span>V1（已退回）</span><span class="on">V2（当前）</span></div>')}
-    <div class="kv" style="grid-template-columns:1fr;margin-bottom:8px"><div><span>资料类型</span>银行账户信息变更</div><div><span>说明</span>客户更换出入金银行卡，已补充新卡复印件。</div></div>
+    <div class="kv" style="grid-template-columns:1fr;margin-bottom:8px"><div><span>资料类型</span>客户资料</div><div><span>说明</span>客户更换出入金银行卡，已补充新卡复印件。</div></div>
     ${A(6, '<div style="display:flex;align-items:center"><b style="font-size:13px">附件（2）</b><div class="sp"></div><span class="btn">⇩ 全部打包下载</span></div>' + fr('pdf', '银行卡变更申请表.pdf', '860 KB', '<span class="lk">下载</span>') + fr('png', '新银行卡正面.png', '2.3 MB', '<span class="lk">下载</span>'))}</div>
   <div class="card"><h4>处理操作</h4>${A(7, '<div style="font-size:12px;color:#8c8c8c;margin-bottom:6px">Maker 视角（状态=待处理）</div><span class="btn ok">✓ 初审通过，提交复核</span> <span class="btn no">↩ 退回</span> <span style="font-size:11px;color:#8c8c8c">退回直接生效；通过后进入待复核</span><div style="font-size:12px;color:#8c8c8c;margin:12px 0 6px">Checker 视角（状态=待复核，且初审人≠当前账号）</div><span class="btn ok">✓ 复核通过并归档</span> <span class="btn no">↩ 复核驳回</span> <span style="font-size:11px;color:#8c8c8c">驳回直接退回 AE</span>')}<div style="opacity:.5;margin-top:10px">${A(12, '<div class="alert red" style="font-size:13px">该资料已完成但归档失败（未归档），请补归档。</div><span class="btn ok">补归档</span>')}</div></div>
   </div>

@@ -1,4 +1,4 @@
-<!DOCTYPE html>
+﻿<!DOCTYPE html>
 <html lang="zh-CN"><head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
@@ -249,6 +249,8 @@ const S = { P: '待处理', V: '待复核', D: '已完成', R: '已退回' };
 const ARCH = { Y: '已归档', N: '未归档' };
 /* 影像类型：来自 ODS 影像中心接口（prototype 用 mock） */
 const IMG_TYPES = ['开户资料', '身份证明文件', '银行账户资料', '税务文件', '授权文件', '佣金协议', '地址证明', '其他'];
+/* F01 资料类型：枚举下拉单选 */
+const DOC_TYPES = ['客户资料', '佣金/利率', '激活/冻结/销户', '重新发信(Welcome/PW)', '子账户', '更新/创建AE Code'];
 /* F01 账户档案（mock）：用于校验账户是否存在；正式环境取账户主数据 */
 const ACCOUNTS = ['60018823', '60017456', '60015502', '60013318', '60012095', '60016677', '60018001', '60019230', '60020118', '60014409', '60021555', '60011876', '60010001', '60010002'];
 const ARCH_DEMO = { typeFail: false, archFail: false };
@@ -277,20 +279,20 @@ function seed(id, account, submitter, vers, res) {
 }
 const MB = 1024 * 1024;
 let DB = [
-  seed('ZL202612020001', '60018823', '张伟', [{ type: '身份证明文件更新', desc: '客户身份证已换发新证，附正反面扫描件。', files: [['身份证正面.jpg', 1.2 * MB], ['身份证反面.jpg', 1.1 * MB]], time: '2026-12-02 09:12:30' }]),
+  seed('ZL202612020001', '60018823', '张伟', [{ type: '客户资料', desc: '客户身份证已换发新证，附正反面扫描件。', files: [['身份证正面.jpg', 1.2 * MB], ['身份证反面.jpg', 1.1 * MB]], time: '2026-12-02 09:12:30' }]),
   seed('ZL202611280003', '60017456', '张伟', [
-    { type: '银行账户信息变更', desc: '客户更换出入金银行卡。', files: [['银行卡变更申请表.pdf', 860 * 1024]], time: '2026-11-28 14:05:11', ret: { by: '李娜', time: '2026-11-28 16:40:02', reason: '缺少新银行卡正面复印件，请补充后重提。' } },
-    { type: '银行账户信息变更', desc: '客户更换出入金银行卡，已补充新卡复印件。', files: [['银行卡变更申请表.pdf', 860 * 1024], ['新银行卡正面.png', 2.3 * MB]], time: '2026-12-01 10:22:45' }
+    { type: '子账户', desc: '客户更换出入金银行卡。', files: [['银行卡变更申请表.pdf', 860 * 1024]], time: '2026-11-28 14:05:11', ret: { by: '李娜', time: '2026-11-28 16:40:02', reason: '缺少新银行卡正面复印件，请补充后重提。' } },
+    { type: '子账户', desc: '客户更换出入金银行卡，已补充新卡复印件。', files: [['银行卡变更申请表.pdf', 860 * 1024], ['新银行卡正面.png', 2.3 * MB]], time: '2026-12-01 10:22:45' }
   ]),
   seed('ZL202611250001', '60015502', '张伟', [{ type: 'W-8BEN 税务表格', desc: '客户 W-8BEN 到期更新。', files: [['W-8BEN_2026.pdf', 540 * 1024]], time: '2026-11-25 09:30:00' }], { s: S.D, by: '李娜', time: '2026-11-25 15:10:20', note: '已核对签名与日期。' }),
-  seed('ZL202611200002', '60013318', '张伟', [{ type: '授权委托书', desc: '', files: [['授权委托书.pdf', 1.6 * MB], ['被授权人身份证.jpg', 980 * 1024]], time: '2026-11-20 11:02:15' }], { s: S.D, by: '赵敏', time: '2026-11-21 09:45:33', note: '', arch: { status: ARCH.N, types: [], by: '', time: '' } }),
-  seed('ZL202611180001', '60012095', '张伟', [{ type: '地址证明', desc: '客户住址变更，附水电费账单。', files: [['水费账单_2611.pdf', 420 * 1024]], time: '2026-11-18 16:20:40' }], { s: S.D, by: '李娜', time: '2026-11-19 10:05:12', note: '账单日期在 3 个月内，有效。', arch: { status: ARCH.Y, types: ['地址证明'], by: '李娜', time: '2026-11-19 10:05:50' } }),
-  seed('ZL202611270002', '60016677', '张伟', [{ type: '佣金协议', desc: '客户新签佣金协议。', files: [['佣金协议.docx', 210 * 1024]], time: '2026-11-27 13:15:09' }], { s: S.R, by: '李娜', time: '2026-11-27 17:02:40', note: '协议缺少客户签字页，请上传签字后的扫描件（PDF）。' }),
-  seed('ZL202611290001', '60018001', '张伟', [{ type: '开户资料补充', desc: '补充职业及收入证明。', files: [['收入证明.jpg', 3.4 * MB]], time: '2026-11-29 10:40:00' }], { s: S.R, by: '赵敏', time: '2026-11-30 09:12:18', note: '图片模糊无法辨认，请重新拍摄清晰件。' }),
-  seed('ZL202611300004', '60019230', '张伟', [{ type: '身份证明文件更新', desc: '护照更新。', files: [['护照首页.png', 1.9 * MB]], time: '2026-11-30 15:33:27' }], { s: S.R, by: '李娜', time: '2026-12-01 11:20:05', note: '护照有效期页缺失。' }),
-  seed('ZL202612010002', '60020118', '王强', [{ type: '银行账户信息变更', desc: '', files: [['变更申请表.pdf', 700 * 1024], ['银行卡.jpg', 1.4 * MB]], time: '2026-12-01 16:48:55' }]),
-  seed('ZL202611260001', '60014409', '王强', [{ type: '地址证明', desc: '', files: [['电费账单.pdf', 380 * 1024]], time: '2026-11-26 10:10:10' }], { s: S.D, by: '李娜', time: '2026-11-26 14:30:00', note: '', arch: { status: ARCH.Y, types: ['地址证明'], by: '李娜', time: '2026-11-26 14:30:22' } }),
-  seed('ZL202612020002', '60021555', '刘芳', [{ type: '授权委托书', desc: '新增交易授权人。', files: [['授权书.pdf', 1.1 * MB]], time: '2026-12-02 10:05:00' }]),
+  seed('ZL202611200002', '60013318', '张伟', [{ type: '更新/创建AE Code', desc: '', files: [['授权委托书.pdf', 1.6 * MB], ['被授权人身份证.jpg', 980 * 1024]], time: '2026-11-20 11:02:15' }], { s: S.D, by: '赵敏', time: '2026-11-21 09:45:33', note: '', arch: { status: ARCH.N, types: [], by: '', time: '' } }),
+  seed('ZL202611180001', '60012095', '张伟', [{ type: '客户资料', desc: '客户住址变更，附水电费账单。', files: [['水费账单_2611.pdf', 420 * 1024]], time: '2026-11-18 16:20:40' }], { s: S.D, by: '李娜', time: '2026-11-19 10:05:12', note: '账单日期在 3 个月内，有效。', arch: { status: ARCH.Y, types: ['地址证明'], by: '李娜', time: '2026-11-19 10:05:50' } }),
+  seed('ZL202611270002', '60016677', '张伟', [{ type: '佣金/利率', desc: '客户新签佣金协议。', files: [['佣金协议.docx', 210 * 1024]], time: '2026-11-27 13:15:09' }], { s: S.R, by: '李娜', time: '2026-11-27 17:02:40', note: '协议缺少客户签字页，请上传签字后的扫描件（PDF）。' }),
+  seed('ZL202611290001', '60018001', '张伟', [{ type: '客户资料', desc: '补充职业及收入证明。', files: [['收入证明.jpg', 3.4 * MB]], time: '2026-11-29 10:40:00' }], { s: S.R, by: '赵敏', time: '2026-11-30 09:12:18', note: '图片模糊无法辨认，请重新拍摄清晰件。' }),
+  seed('ZL202611300004', '60019230', '张伟', [{ type: '客户资料', desc: '护照更新。', files: [['护照首页.png', 1.9 * MB]], time: '2026-11-30 15:33:27' }], { s: S.R, by: '李娜', time: '2026-12-01 11:20:05', note: '护照有效期页缺失。' }),
+  seed('ZL202612010002', '60020118', '王强', [{ type: '子账户', desc: '', files: [['变更申请表.pdf', 700 * 1024], ['银行卡.jpg', 1.4 * MB]], time: '2026-12-01 16:48:55' }]),
+  seed('ZL202611260001', '60014409', '王强', [{ type: '客户资料', desc: '', files: [['电费账单.pdf', 380 * 1024]], time: '2026-11-26 10:10:10' }], { s: S.D, by: '李娜', time: '2026-11-26 14:30:00', note: '', arch: { status: ARCH.Y, types: ['地址证明'], by: '李娜', time: '2026-11-26 14:30:22' } }),
+  seed('ZL202612020002', '60021555', '刘芳', [{ type: '更新/创建AE Code', desc: '新增交易授权人。', files: [['授权书.pdf', 1.1 * MB]], time: '2026-12-02 10:05:00' }]),
   seed('ZL202611240002', '60011876', '刘芳', [{ type: 'W-8BEN 税务表格', desc: '', files: [['W8BEN.xlsx', 96 * 1024]], time: '2026-11-24 09:00:00' }], { s: S.R, by: '赵敏', time: '2026-11-24 13:22:11', note: '需提交签字原件扫描 PDF，不接受 Excel。' })
 ];
 
@@ -634,8 +636,11 @@ function renderForm(v, rec) {
       ${rec ? `<div class="hint"><span>重提时账户号码只读，不可修改</span></div>` : `<div class="hint"><span>8 位数字；校验账户是否存在</span></div>`}
       <div class="errmsg" id="eAcct"></div></div></div>
     <div class="fi"><label class="req">资料类型</label><div class="ctl">
-      <input class="input" id="fType" maxlength="50" placeholder="请输入资料类型，如：身份证明文件更新" value="${c ? esc(c.type) : ''}">
-      <div class="hint"><span>自由填写</span><span id="cType">0/50</span></div><div class="errmsg" id="eType"></div></div></div>
+      <select class="select" id="fType">
+      <option value="">请选择资料类型</option>
+      ${DOC_TYPES.map(t => `<option${c && c.type === t ? ' selected' : ''}>${esc(t)}</option>`).join('')}
+    </select>
+      <div class="hint"><span>必填，单选；选项为固定枚举</span></div><div class="errmsg" id="eType"></div></div></div>
     <div class="fi"><label>说明</label><div class="ctl">
       <textarea class="textarea" id="fDesc" maxlength="500" placeholder="补充说明资料内容、变更原因等（选填）">${c ? esc(c.desc) : ''}</textarea>
       <div class="hint"><span></span><span id="cDesc">0/500</span></div></div></div>
@@ -650,7 +655,7 @@ function renderForm(v, rec) {
       <button class="btn" onclick="${rec ? `go('detail','${rec.id}','mine')` : `resetForm()`}">${rec ? '取消' : '重置'}</button></div></div>
   </div></div>`;
   const cnt = (id, cid, max) => { const el = $(id); const u = () => $(cid).textContent = el.value.length + '/' + max; el.addEventListener('input', u); u(); };
-  cnt('#fType', '#cType', 50); cnt('#fDesc', '#cDesc', 500);
+  cnt('#fDesc', '#cDesc', 500);
   const drop = $('#drop'), fi = $('#fFile');
   drop.onclick = () => fi.click();
   fi.onchange = () => { addFiles(fi.files); fi.value = ''; };
@@ -689,11 +694,11 @@ function submitForm() {
   else if (!/^\d{8}$/.test(acct)) acctErr = '账户号码为 8 位数字';
   else if (!ACCOUNTS.includes(acct)) acctErr = '账户不存在，请核对后重试';
   setE('#eAcct', '#fAcct', acctErr);
-  setE('#eType', '#fType', type ? '' : '请输入资料类型');
+  setE('#eType', '#fType', type ? '' : '请选择资料类型');
   /* 同一账户 + 同一资料类型存在「待处理」申请时拦截提交 */
   if (!acctErr && type) {
     const dup = findDup(acct, type, form.rec);
-    if (dup) { $('#eType').textContent = `该账户该资料类型已有在途申请（${dup.id}），请勿重复提交`; $('#fType').classList.add('err'); ok = false; }
+    if (dup) { $('#eType').textContent = `该账户所选资料类型已有在途申请（${dup.id}），请勿重复提交`; $('#fType').classList.add('err'); ok = false; }
   }
   if (!form.files.length) { $('#eFile').textContent = '请至少上传 1 个附件'; ok = false; }
   if (!ok) return toast('请完善必填项', true);
@@ -1052,3 +1057,4 @@ setInterval(() => { renderNav(); }, 600000);
 </script>
 </body>
 </html>
+
